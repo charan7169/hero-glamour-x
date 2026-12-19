@@ -190,17 +190,6 @@
     .pit-dock.right .pit-btn:hover { transform: translateX(-6px); border-color: #ef4444; }
     .pit-btn.active { border-color: #ef4444; color: #fff; background: rgba(225,6,0,0.22); }
 
-    /* Consolidated NAVIGATION Dock */
-    .nav-dock {
-      position: fixed; right: clamp(16px, 2.2vw, 36px); top: 48%; transform: translateY(-50%); z-index: 65;
-      width: 15.8rem; max-height: calc(100dvh - 10.5rem); border-radius: 0.85rem;
-      border: 1px solid rgba(239, 68, 68, 0.5); background: rgba(0,0,0,0.88);
-      backdrop-filter: blur(24px); padding: 0.95rem; overflow-y: auto; scrollbar-width: none;
-      opacity: 0; pointer-events: none; transition: opacity 240ms var(--ease);
-    }
-    .nav-dock::-webkit-scrollbar { display: none; }
-    .nav-dock.visible { opacity: 1; pointer-events: auto; }
-
     /* Skewed Blade CTA */
     .blade-cta {
       position: fixed; bottom: 5.2rem; right: clamp(16px, 3vw, 40px); z-index: 35;
@@ -611,7 +600,7 @@
 
     /* Responsive Mobile & Portrait */
     @media (max-width: 960px) {
-      .pit-dock, .nav-dock, .blade-cta, .top-sub, .top-divider, .sector-hud { display: none !important; }
+      .pit-dock, .blade-cta, .top-sub, .top-divider, .sector-hud { display: none !important; }
       .mobile-menu-btn { display: inline-flex; }
       .top-brand-title { font-size: 0.95rem; letter-spacing: 0.14em; }
       .top-actions { gap: 8px; }
@@ -733,24 +722,6 @@
         <button class="pit-btn" onclick="goToStop(7)"><span>&lsaquo;</span><span>COLOR VARIANTS</span></button>
         <button class="pit-btn" onclick="goToStop(11)"><span>&lsaquo;</span><span>LOYALTY</span></button>
         <button class="pit-btn" onclick="goToStop(12)"><span>&lsaquo;</span><span>SAREE GUARD</span></button>
-      </div>
-    </nav>
-
-    <nav class="nav-dock" id="nav-dock" aria-label="Consolidated Navigation">
-      <div class="pit-header"><span class="ping-wrap"><span class="ping-ring"></span><span class="ping-dot"></span></span>NAVIGATION</div>
-      <div class="pit-list">
-        <button class="pit-btn" onclick="goToStop(0)"><span>RACE LAUNCH</span><span>&lsaquo;</span></button>
-        <button class="pit-btn" onclick="goToStop(1)"><span>ENGINE POP-OUT</span><span>&lsaquo;</span></button>
-        <button class="pit-btn" onclick="goToStop(2)"><span>240MM DISC</span><span>&lsaquo;</span></button>
-        <button class="pit-btn" onclick="goToStop(4)"><span>CRUISE CONTROL</span><span>&lsaquo;</span></button>
-        <button class="pit-btn" onclick="goToStop(5)"><span>H-DRL LED</span><span>&lsaquo;</span></button>
-        <button class="pit-btn" onclick="goToStop(6)"><span>DIAMOND CHASSIS</span><span>&lsaquo;</span></button>
-        <button class="pit-btn" onclick="goToStop(7)"><span>CANDY RED</span><span>&lsaquo;</span></button>
-        <button class="pit-btn" onclick="goToStop(8)"><span>NEXUS BLUE</span><span>&lsaquo;</span></button>
-        <button class="pit-btn" onclick="goToStop(9)"><span>AXIS GREY</span><span>&lsaquo;</span></button>
-        <button class="pit-btn" onclick="goToStop(10)"><span>BLACK &amp; RED</span><span>&lsaquo;</span></button>
-        <button class="pit-btn" onclick="goToStop(12)"><span>SAREE GUARD</span><span>&lsaquo;</span></button>
-        <button class="pit-btn" onclick="openFinalOverlay(true)"><span>BOOK GLAMOUR X</span><span>&lsaquo;</span></button>
       </div>
     </nav>
 
@@ -923,7 +894,6 @@
     const vid = document.getElementById('glamour-video');
     const pitLeft = document.getElementById('pit-left');
     const pitRight = document.getElementById('pit-right');
-    const navDock = document.getElementById('nav-dock');
     const bladeCta = document.getElementById('blade-cta');
     const storyOverlay = document.getElementById('story-overlay');
     const storyTitle = document.getElementById('story-title');
@@ -1068,7 +1038,6 @@
       pitLeft.classList.toggle('hidden', !isStop1);
       pitRight.classList.toggle('hidden', !isStop1);
       bladeCta.classList.toggle('hidden', !isStop1);
-      navDock.classList.toggle('visible', !moving && stopIdx >= 1 && !s.centerpiece);
 
       storyOverlay.classList.toggle('visible', !moving);
       storyOverlay.classList.toggle('is-centerpiece', !!s.centerpiece);
@@ -1172,7 +1141,7 @@
         }
         return;
       }
-      if (e.target.closest('.nav-dock') || e.target.closest('.mobile-drawer')) return;
+      if (e.target.closest('.mobile-drawer')) return;
       e.preventDefault();
       const now = Date.now();
       if (now - wheelCooldown < 380) return;
