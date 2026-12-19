@@ -1,0 +1,942 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Hero Glamour X — Official Racing Experience &amp; Sales</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link href="https://fonts.googleapis.com/css2?family=Archivo:ital,wdth,wght@0,62..125,400..900;1,62..125,400..900&family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;700;800&display=swap" rel="stylesheet" />
+  <style>
+    :root {
+      --bg: #030303;
+      --red: #e10600;
+      --border: rgba(255, 255, 255, 0.14);
+      --ease: cubic-bezier(0.16, 1, 0.3, 1);
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    /* Dynamic root font-size updated live by applyAdaptiveLayout() based on width, height, aspect ratio & DPR */
+    html {
+      font-size: 16px;
+    }
+    html, body {
+      width: 100%; height: 100%;
+      background: var(--bg); color: #fff;
+      font-family: 'Inter', system-ui, sans-serif;
+      overflow: hidden;
+      overscroll-behavior: none;
+      -webkit-font-smoothing: antialiased;
+    }
+    .font-mono { font-family: 'JetBrains Mono', monospace; }
+
+    /* Fixed Viewport Video Stage (.scroll-root) */
+    .scroll-root {
+      position: fixed; inset: 0; width: 100%; height: 100dvh;
+      overflow: hidden; background: #000; overscroll-behavior: none; touch-action: none;
+    }
+    .video-stack { position: absolute; inset: 0; width: 100%; height: 100%; }
+    .video-stack video {
+      width: 100%; height: 100%; object-fit: cover; display: block;
+      -webkit-mask-image: radial-gradient(ellipse 96% 94% at 50% 50%, #000 72%, transparent 100%);
+      mask-image: radial-gradient(ellipse 96% 94% at 50% 50%, #000 72%, transparent 100%);
+      filter: contrast(1.05) saturate(1.06);
+      transition: transform 600ms var(--ease);
+    }
+    .video-stack.is-moving video { transform: scale(1.03); }
+
+    .scrim {
+      position: absolute; inset: 0; z-index: 4; pointer-events: none;
+      background:
+        linear-gradient(180deg, rgba(14,5,6,0.84) 0%, rgba(10,4,5,0.10) 32%, rgba(3,3,3,0.16) 66%, rgba(3,3,3,0.92) 100%),
+        radial-gradient(circle at 75% 40%, color-mix(in srgb, var(--red) 16%, transparent) 0%, transparent 55%);
+    }
+    .watermark {
+      position: absolute; right: 3vw; top: 12vh; z-index: 3; pointer-events: none;
+      font-family: 'Archivo', sans-serif; font-weight: 800; font-style: italic;
+      font-size: clamp(4.2rem, 12vw, 11rem); line-height: 0.9;
+      color: transparent; -webkit-text-stroke: 1px rgba(255,255,255,0.06);
+      user-select: none;
+    }
+
+    /* Top Header & Actions */
+    .top-brand {
+      position: fixed; top: clamp(16px, 2.5vh, 28px); left: clamp(16px, 3vw, 44px); z-index: 60;
+      display: flex; align-items: center; gap: 14px;
+    }
+    .top-brand-title {
+      font-family: 'Archivo', sans-serif; font-size: clamp(0.95rem, 1.25vw, 1.35rem); font-weight: 900;
+      letter-spacing: 0.28em; text-transform: uppercase; cursor: pointer;
+    }
+    .top-divider { width: 1px; height: 18px; background: rgba(255,255,255,0.22); }
+    .top-sub {
+      font-family: 'JetBrains Mono', monospace; font-size: clamp(9px, 0.72vw, 11px);
+      letter-spacing: 0.28em; color: rgba(255,255,255,0.6); text-transform: uppercase;
+    }
+    .top-actions {
+      position: fixed; top: clamp(14px, 2.2vh, 24px); right: clamp(16px, 3vw, 40px); z-index: 70;
+      display: flex; align-items: center; gap: 12px;
+      font-family: 'JetBrains Mono', monospace; font-size: clamp(11px, 0.8vw, 13px); font-weight: 800; letter-spacing: 0.12em;
+      transition: opacity 250ms var(--ease);
+    }
+    .top-pill {
+      padding: clamp(8px, 0.8vw, 11px) clamp(14px, 1.2vw, 18px); border-radius: 12px;
+      border: 1px solid rgba(255,255,255,0.24); background: rgba(0,0,0,0.68);
+      backdrop-filter: blur(12px); color: #fff; cursor: pointer;
+      transition: border-color 200ms, background 200ms;
+    }
+    .top-pill:hover { border-color: rgba(239,68,68,0.7); background: rgba(220,38,38,0.3); }
+
+    /* Pit-Wall Docks (auto-fit vertically inside any screen height) */
+    .pit-dock {
+      position: fixed; top: 47%; transform: translateY(-50%); z-index: 40;
+      width: 15.2rem; max-height: calc(100dvh - 11.5rem); overflow-y: auto; scrollbar-width: none;
+      border-radius: 0.85rem;
+      border: 1px solid rgba(239, 68, 68, 0.5);
+      background: rgba(0, 0, 0, 0.85); backdrop-filter: blur(24px);
+      padding: 0.95rem; box-shadow: 0 0 30px rgba(239, 68, 68, 0.25);
+      transition: opacity 260ms var(--ease), transform 260ms var(--ease);
+    }
+    .pit-dock::-webkit-scrollbar { display: none; }
+    .pit-dock.left { left: clamp(14px, 2vw, 36px); }
+    .pit-dock.right { right: clamp(14px, 2vw, 36px); }
+    .pit-dock.hidden { opacity: 0; pointer-events: none; transform: translateY(-50%) scale(0.95); }
+
+    .bracket { position: absolute; width: 10px; height: 10px; border-color: #ef4444; border-style: solid; pointer-events: none; }
+    .b-tl { top: 4px; left: 4px; border-width: 2px 0 0 2px; }
+    .b-tr { top: 4px; right: 4px; border-width: 2px 2px 0 0; }
+    .b-bl { bottom: 4px; left: 4px; border-width: 0 0 2px 2px; }
+    .b-br { bottom: 4px; right: 4px; border-width: 0 2px 2px 0; }
+    .pit-header {
+      display: flex; align-items: center; gap: 8px; margin-bottom: 0.75rem;
+      font-family: 'JetBrains Mono', monospace; font-size: 0.75rem; font-weight: 900;
+      letter-spacing: 0.15em; color: #ef4444;
+    }
+    .ping-wrap { position: relative; width: 8px; height: 8px; }
+    .ping-ring {
+      position: absolute; inset: 0; border-radius: 9999px; background: #ef4444;
+      animation: ping 1.4s cubic-bezier(0,0,0.2,1) infinite;
+    }
+    .ping-dot { position: relative; display: block; width: 8px; height: 8px; border-radius: 9999px; background: #ef4444; }
+    @keyframes ping { 75%, 100% { transform: scale(2.2); opacity: 0; } }
+
+    .pit-list { display: flex; flex-direction: column; gap: 0.45rem; }
+    .pit-btn {
+      display: flex; align-items: center; justify-content: space-between; width: 100%;
+      padding: 0.68rem 0.85rem; border-radius: 0.5rem; border: 1px solid rgba(255,255,255,0.12);
+      background: linear-gradient(90deg, rgba(255,255,255,0.04), transparent);
+      color: #e4e4e7; font-family: 'JetBrains Mono', monospace; font-size: 0.74rem;
+      text-transform: uppercase; letter-spacing: 0.08em; cursor: pointer;
+      transition: transform 200ms var(--ease), border-color 200ms;
+    }
+    .pit-dock.left .pit-btn:hover { transform: translateX(6px); border-color: #ef4444; }
+    .pit-dock.right .pit-btn:hover { transform: translateX(-6px); border-color: #ef4444; }
+    .pit-btn.active { border-color: #ef4444; color: #fff; background: rgba(225,6,0,0.18); }
+
+    /* Consolidated NAVIGATION Dock */
+    .nav-dock {
+      position: fixed; right: clamp(16px, 2.2vw, 36px); top: 48%; transform: translateY(-50%); z-index: 65;
+      width: 15.8rem; max-height: calc(100dvh - 10.5rem); border-radius: 0.85rem;
+      border: 1px solid rgba(239, 68, 68, 0.5); background: rgba(0,0,0,0.88);
+      backdrop-filter: blur(24px); padding: 0.95rem; overflow-y: auto; scrollbar-width: none;
+      opacity: 0; pointer-events: none; transition: opacity 260ms var(--ease);
+    }
+    .nav-dock::-webkit-scrollbar { display: none; }
+    .nav-dock.visible { opacity: 1; pointer-events: auto; }
+
+    /* Skewed Blade CTA */
+    .blade-cta {
+      position: fixed; bottom: 5.2rem; right: clamp(16px, 3vw, 40px); z-index: 35;
+      width: 19.5rem; height: 4.5rem; cursor: pointer;
+      transition: opacity 250ms var(--ease);
+    }
+    .blade-cta.hidden { opacity: 0; pointer-events: none; }
+    .blade-main {
+      position: relative; width: 100%; height: 100%; transform: skewX(-18deg);
+      border: 2px solid #ef4444;
+      background: linear-gradient(90deg, #27090d 0%, #080808 55%, #000 100%);
+      box-shadow: 0 0 16px rgba(255, 0, 31, 0.65);
+      display: flex; align-items: center; justify-content: space-between; padding: 0 1.4rem 0 2.1rem;
+    }
+    .blade-accent {
+      position: absolute; left: 2%; top: -2px; bottom: -2px; width: 9%;
+      transform: skewX(-10deg); border-left: 2px solid #f87171; background: rgba(225,6,0,0.28);
+    }
+    .blade-text { transform: skewX(18deg); color: #fff; }
+    .blade-text small { display: block; font-size: 0.65rem; font-style: italic; letter-spacing: 0.12em; color: #fca5a5; }
+    .blade-text strong { font-family: 'Archivo', sans-serif; font-size: 0.92rem; font-weight: 900; font-style: italic; text-transform: uppercase; letter-spacing: 0.06em; }
+    .blade-chev { transform: skewX(18deg); font-size: 1.25rem; color: #ef4444; font-weight: 900; }
+
+    /* Bottom HUD: SCROLL Mouse, Sector Status, STOP Navigator (rem-scaled to autofit) */
+    .scroll-mouse {
+      position: fixed; bottom: 1rem; left: 50%; transform: translateX(-50%); z-index: 80;
+      display: flex; flex-direction: column; align-items: center; gap: 0.35rem; cursor: pointer;
+    }
+    .mouse-shell {
+      width: 1.85rem; height: 2.9rem; border-radius: 9999px;
+      border: 2px solid #fff; background: rgba(0,0,0,0.88);
+      display: flex; flex-direction: column; align-items: center; padding-top: 0.45rem;
+    }
+    .mouse-pill {
+      width: 0.25rem; height: 0.6rem; border-radius: 9999px; background: #ef4444;
+      box-shadow: 0 0 8px #ef4444; animation: bob 1.4s ease-in-out infinite;
+    }
+    @keyframes bob { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(0.45rem); } }
+    .scroll-label {
+      display: flex; align-items: center; gap: 0.5rem;
+      font-family: 'JetBrains Mono', monospace; font-size: 0.65rem; letter-spacing: 0.32em; color: #fff;
+    }
+    .scroll-line { width: 1.25rem; height: 2px; background: #ef4444; }
+
+    .stop-nav {
+      position: fixed; bottom: 1rem; right: clamp(16px, 3vw, 40px); z-index: 80;
+      display: flex; align-items: center; gap: 0.6rem; padding: 0.25rem; border-radius: 9999px;
+      border: 1px solid rgba(255,255,255,0.25); background: rgba(0,0,0,0.72); backdrop-filter: blur(12px);
+    }
+    .stop-circle {
+      width: 2.55rem; height: 2.55rem; border-radius: 9999px; border: 1px solid rgba(255,255,255,0.2);
+      background: rgba(255,255,255,0.06); color: #fff; font-size: 1rem; cursor: pointer;
+    }
+    .stop-circle:hover:not(:disabled) { border-color: #ef4444; background: rgba(225,6,0,0.25); }
+    .stop-circle:disabled { opacity: 0.35; cursor: not-allowed; }
+    .stop-readout { font-family: 'JetBrains Mono', monospace; font-size: 0.72rem; font-weight: 800; letter-spacing: 0.14em; padding: 0 0.5rem; }
+
+    .sector-hud {
+      position: fixed; bottom: 1.25rem; left: clamp(18px, 3vw, 40px); z-index: 50; max-width: 34vw;
+      font-family: 'JetBrains Mono', monospace; font-size: 0.72rem; letter-spacing: 0.14em;
+      color: rgba(255,255,255,0.75); text-transform: uppercase; pointer-events: none;
+    }
+    .sector-hud strong { color: #ef4444; }
+
+    /* Story Overlays (Stops 02-10) */
+    .story-overlay {
+      position: fixed; inset: 0; z-index: 30; pointer-events: none;
+      background: linear-gradient(90deg, rgba(0,0,0,0.88) 0%, rgba(0,0,0,0.62) 48%, transparent 80%);
+      padding: 96px clamp(20px, 5vw, 72px) 108px;
+      display: flex; flex-direction: column; justify-content: center;
+      opacity: 0; transition: opacity 420ms var(--ease);
+    }
+    .story-overlay.visible { opacity: 1; }
+    .story-inner { max-width: min(760px, calc(100% - 290px)); }
+    .story-hero-title {
+      font-family: 'Archivo', sans-serif; font-style: italic; font-weight: 900;
+      font-size: clamp(2.3rem, 5.2vw, 5.4rem); line-height: 0.94; letter-spacing: -0.04em; text-transform: uppercase;
+    }
+    .story-hero-title span { color: #ef4444; }
+    .story-sub {
+      font-family: 'JetBrains Mono', monospace; font-size: clamp(11px, 0.85vw, 13px); letter-spacing: 0.2em;
+      color: rgba(255,255,255,0.72); margin: 12px 0 18px; text-transform: uppercase;
+    }
+    .red-rule { width: clamp(160px, 16vw, 240px); height: 2px; background: #ef4444; box-shadow: 0 0 12px #ef4444; margin-bottom: 22px; }
+    .chamfer-card {
+      clip-path: polygon(4% 0, 96% 0, 100% 10%, 96% 100%, 4% 100%, 0 90%);
+      background: linear-gradient(135deg, rgba(127,29,29,0.46), rgba(10,10,14,0.94));
+      border: 1px solid rgba(239,68,68,0.65); padding: clamp(20px, 2vw, 30px) clamp(24px, 2.4vw, 34px);
+      animation: speedArrival 0.9s cubic-bezier(0.16, 0.82, 0.22, 1) both;
+    }
+    @keyframes speedArrival {
+      0% { opacity: 0; transform: translate3d(-32vw, 0, 0) skewX(-8deg) scale(0.92); filter: blur(8px); }
+      100% { opacity: 1; transform: translate3d(0, 0, 0) skewX(0deg) scale(1); filter: blur(0); }
+    }
+    .chamfer-card .c-tag { font-family: 'JetBrains Mono', monospace; font-size: clamp(10px, 0.8vw, 12px); letter-spacing: 0.14em; color: #f87171; text-transform: uppercase; margin-bottom: 8px; }
+    .chamfer-card h3 { font-family: 'Archivo', sans-serif; font-style: italic; font-weight: 800; font-size: clamp(1.3rem, 1.8vw, 1.85rem); text-transform: uppercase; margin-bottom: 8px; }
+    .chamfer-card p { font-size: clamp(0.9rem, 1.05vw, 1.08rem); color: #e4e4e7; line-height: 1.55; }
+    .color-chips { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 14px; }
+    .color-chip {
+      display: inline-flex; align-items: center; gap: 7px;
+      padding: 6px 12px; border-radius: 9999px;
+      background: rgba(0,0,0,0.65); border: 1px solid rgba(255,255,255,0.18);
+      font-family: 'JetBrains Mono', monospace; font-size: 11px; color: #fff;
+    }
+    .color-chip i { width: 10px; height: 10px; border-radius: 9999px; display: inline-block; }
+
+    /* Shaastra-Exact Stop 11 Overlay: fixed inset-0 + .about-panel-scroll */
+    .final-overlay {
+      position: fixed; inset: 0; z-index: 90;
+      background: #030303;
+      opacity: 0; pointer-events: none; visibility: hidden;
+      transform: translateY(24px);
+      transition: opacity 550ms var(--ease), transform 550ms var(--ease), visibility 550ms;
+    }
+    .final-overlay.visible {
+      opacity: 1; pointer-events: auto; visibility: visible; transform: translateY(0);
+    }
+    .about-panel-scroll {
+      position: absolute; inset: 0; overflow-x: hidden; overflow-y: auto; overscroll-behavior: contain;
+      -webkit-overflow-scrolling: touch; scroll-behavior: smooth;
+    }
+
+    .map-topbar {
+      position: sticky; top: 0; z-index: 20; height: 4rem;
+      display: flex; justify-content: space-between; align-items: center;
+      padding: 0 clamp(20px, 4vw, 64px);
+      background: rgba(0,0,0,0.86); backdrop-filter: blur(16px);
+      border-bottom: 1px solid rgba(255,255,255,0.1);
+    }
+    .feature-map-section {
+      min-height: 100dvh; padding: 2.5rem clamp(20px, 4vw, 64px) 5rem;
+    }
+    .map-header { text-align: center; margin-bottom: 2rem; }
+    .map-header h2 {
+      font-family: 'Archivo', sans-serif; font-style: italic; font-weight: 900;
+      font-size: 2.8rem; letter-spacing: 0.12em; text-transform: uppercase;
+    }
+    .map-header h2 span { color: var(--red); }
+
+    .octa-tabs { display: flex; justify-content: center; gap: 0.85rem; flex-wrap: wrap; margin-top: 1.2rem; }
+    .octa-tab {
+      clip-path: polygon(7px 0, calc(100% - 7px) 0, 100% 7px, 100% calc(100% - 7px), calc(100% - 7px) 100%, 7px 100%, 0 calc(100% - 7px), 0 7px);
+      padding: 0.75rem 1.45rem; border: none; background: rgba(255,255,255,0.08); color: #d4d4d8;
+      font-family: 'JetBrains Mono', monospace; font-size: 0.82rem; font-weight: 800; letter-spacing: 0.1em; cursor: pointer;
+    }
+    .octa-tab.active {
+      background: linear-gradient(135deg, #7e0c0f, #360406); color: #fff;
+      filter: drop-shadow(0 0 10px rgba(225,6,0,0.6));
+    }
+
+    .map-grid {
+      width: 92vw; max-width: 1800px; margin: 2rem auto 0;
+      display: grid; grid-template-columns: 44% 56%; gap: 2.5rem; align-items: center;
+    }
+    .circuit-box { background: #07070b; border: 1px solid var(--border); border-radius: 1.2rem; padding: 1.5rem; overflow: hidden; }
+    .circuit-box svg { width: 100%; height: auto; display: block; }
+    .circuit-g { transition: transform 700ms var(--ease); transform-origin: 460px 280px; }
+
+    .track-carousel { display: flex; gap: 1.25rem; overflow-x: auto; scroll-snap-type: x mandatory; padding: 1rem 0.25rem; scrollbar-width: none; }
+    .track-carousel::-webkit-scrollbar { display: none; }
+    .event-card {
+      flex: 0 0 clamp(22rem, 58%, 32rem); scroll-snap-align: center;
+      border-radius: 1.1rem; border: 1px solid var(--border); background: #0b0b10;
+      padding: 1.8rem; transition: transform 320ms var(--ease), opacity 320ms, border-color 320ms;
+      transform: scale(0.9); opacity: 0.58; cursor: pointer;
+    }
+    .event-card.active { transform: scale(1); opacity: 1; border: 1.5px solid var(--red); box-shadow: 0 0 24px rgba(225,6,0,0.28); }
+    .event-num {
+      font-family: 'Archivo', sans-serif; font-style: italic; font-weight: 900; font-size: 2.4rem;
+      background: linear-gradient(180deg, #fff, #ef4444); -webkit-background-clip: text; color: transparent;
+    }
+    .event-card h3 { font-family: 'Archivo', sans-serif; font-style: italic; text-transform: uppercase; font-size: 1.45rem; margin: 0.5rem 0 0.65rem; }
+    .event-card p { font-size: 1rem; color: #d4d4d8; line-height: 1.55; }
+
+    .sales-section {
+      width: 92vw; max-width: 1800px; margin: 4.5rem auto 0;
+      display: grid; grid-template-columns: 1.15fr 0.85fr; gap: 2.8rem; align-items: stretch;
+      padding-top: 3.5rem; border-top: 1px solid var(--border);
+    }
+    .config-card { background: #0b0b10; border: 1px solid var(--border); border-radius: 1.2rem; padding: 2.4rem; display: flex; flex-direction: column; justify-content: space-between; }
+    .swatches { display: flex; gap: 0.85rem; margin: 1.1rem 0 1.8rem; flex-wrap: wrap; }
+    .swatch {
+      display: flex; align-items: center; gap: 0.65rem; padding: 0.75rem 1.25rem; border-radius: 9999px;
+      border: 1px solid var(--border); background: #14141b; color: #fff; font-size: 0.95rem; cursor: pointer;
+    }
+    .swatch.active { border-color: var(--red); }
+    .swatch-dot { width: 1rem; height: 1rem; border-radius: 9999px; }
+    .variants { display: grid; grid-template-columns: 1fr 1fr; gap: 1rem; margin: 1rem 0 1.8rem; }
+    .variant-btn {
+      text-align: left; padding: 1.25rem 1.35rem; border-radius: 0.9rem;
+      border: 1px solid var(--border); background: #14141b; color: #fff; font-size: 1.05rem; cursor: pointer;
+    }
+    .variant-btn.active { border-color: var(--red); background: rgba(225,6,0,0.12); }
+    .variant-btn small { display: block; color: #a1a1aa; font-size: 0.85rem; margin-top: 0.4rem; }
+    .booking-form { display: grid; gap: 1rem; }
+    .booking-form input {
+      width: 100%; padding: 1.05rem 1.15rem; border-radius: 0.75rem;
+      border: 1px solid var(--border); background: #030303; color: #fff; font-size: 1rem;
+    }
+    .skew-cta {
+      display: inline-flex; align-items: center; justify-content: center; padding: 1.15rem 1.6rem;
+      border: none; cursor: pointer; background: var(--red); color: #fff;
+      font-family: 'JetBrains Mono', monospace; font-size: 0.95rem; font-weight: 700;
+      letter-spacing: 0.08em; text-transform: uppercase; transform: skewX(-12deg);
+    }
+    .skew-cta > span { display: inline-block; transform: skewX(12deg); }
+    .confirm-msg {
+      display: none; margin-top: 12px; padding: 12px; border-radius: 10px;
+      background: rgba(16,185,129,0.14); border: 1px solid rgba(16,185,129,0.4); color: #6ee7b7; font-size: 0.86rem;
+    }
+
+    footer {
+      position: relative; overflow: hidden; background: #050505;
+      border-top: 2px solid var(--red); padding: 64px clamp(16px, 4vw, 48px) 36px; margin-top: 64px;
+    }
+    .footer-watermark {
+      position: absolute; bottom: -20px; left: 50%; transform: translateX(-50%);
+      font-family: 'Archivo', sans-serif; font-weight: 900; font-style: italic;
+      font-size: clamp(4rem, 16vw, 13rem); line-height: 0.85;
+      color: transparent; -webkit-text-stroke: 1px rgba(255,255,255,0.06);
+      pointer-events: none; white-space: nowrap;
+    }
+    .footer-inner { max-width: 1200px; margin: 0 auto; position: relative; z-index: 2; display: flex; justify-content: space-between; flex-wrap: wrap; gap: 24px; }
+
+    @media (max-width: 960px) {
+      .pit-dock, .nav-dock, .blade-cta, .top-sub, .top-divider { display: none; }
+      .top-brand-title { font-size: 0.82rem; letter-spacing: 0.16em; }
+      .top-actions { gap: 8px; }
+      .top-actions .top-pill { padding: 6px 10px; font-size: 10px; letter-spacing: 0.08em; }
+      .story-overlay {
+        justify-content: flex-end;
+        padding: 72px 16px 128px;
+        background: linear-gradient(180deg, rgba(0,0,0,0.25) 0%, rgba(0,0,0,0.72) 55%, rgba(0,0,0,0.94) 100%);
+      }
+      .story-inner { max-width: 100%; }
+      .story-hero-title { font-size: clamp(1.9rem, 7vw, 2.8rem); }
+      .sector-hud { display: none; }
+      .scroll-mouse { left: 20px; transform: none; bottom: 16px; }
+      .mouse-shell { width: 24px; height: 36px; }
+      .scroll-label { font-size: 9px; letter-spacing: 0.2em; }
+      .stop-nav { right: 16px; bottom: 14px; }
+      .stop-circle { width: 36px; height: 36px; font-size: 14px; }
+      .stop-readout { font-size: 10px; }
+      .map-grid, .sales-section { grid-template-columns: 1fr; }
+      .variants { grid-template-columns: 1fr; }
+    }
+
+    /* Dynamic Aspect-Ratio Adaptive Rules (set via data-aspect on <html>) */
+    html[data-aspect="portrait"] .pit-dock,
+    html[data-aspect="portrait"] .nav-dock,
+    html[data-aspect="portrait"] .blade-cta,
+    html[data-aspect="portrait"] .sector-hud { display: none; }
+    html[data-aspect="portrait"] .story-overlay {
+      justify-content: flex-end;
+      padding: 72px 16px 128px;
+      background: linear-gradient(180deg, rgba(0,0,0,0.22) 0%, rgba(0,0,0,0.74) 55%, rgba(0,0,0,0.94) 100%);
+    }
+    html[data-aspect="portrait"] .story-inner { max-width: 100%; }
+    html[data-aspect="portrait"] .map-grid,
+    html[data-aspect="portrait"] .sales-section { grid-template-columns: 1fr; }
+
+    html[data-aspect="compact"] .pit-dock { width: 13.5rem; padding: 0.75rem; }
+    html[data-aspect="compact"] .nav-dock { width: 14rem; }
+    html[data-aspect="compact"] .map-grid,
+    html[data-aspect="compact"] .sales-section { grid-template-columns: 1fr; }
+
+    html[data-aspect="ultrawide"] .pit-dock.left { left: 4vw; }
+    html[data-aspect="ultrawide"] .pit-dock.right { right: 4vw; }
+    html[data-aspect="ultrawide"] .video-stack video { object-position: 50% 48%; }
+  </style>
+</head>
+<body>
+  <!-- Child 1: Fixed-Viewport Video Stage (.scroll-root) -->
+  <section class="scroll-root" id="scroll-root">
+    <div class="video-stack" id="video-stack">
+      <video id="glamour-video" src="assets/glamourx-promo-final-v3.mp4" muted playsinline preload="auto"></video>
+    </div>
+    <div class="watermark">GLAMOUR X</div>
+    <div class="scrim"></div>
+
+    <header class="top-brand">
+      <div class="top-brand-title" onclick="goToStop(0)">GLAMOUR X</div>
+      <span class="top-divider"></span>
+      <span class="top-sub">HERO MOTOCORP</span>
+    </header>
+
+    <div class="top-actions" id="top-actions">
+      <button class="top-pill" type="button" onclick="openFinalOverlay(false)">SPECS MAP</button>
+      <button class="top-pill" type="button" onclick="openFinalOverlay(true)">BOOK RIDE</button>
+    </div>
+
+    <!-- Stop 01 Dual Pit Docks -->
+    <nav class="pit-dock left" id="pit-left" aria-label="PIT 01">
+      <span class="bracket b-tl"></span><span class="bracket b-tr"></span><span class="bracket b-bl"></span><span class="bracket b-br"></span>
+      <div class="pit-header"><span class="ping-wrap"><span class="ping-ring"></span><span class="ping-dot"></span></span>PIT // 01</div>
+      <div class="pit-list">
+        <button class="pit-btn active" onclick="goToStop(0)"><span>RACE LAUNCH</span><span>&rsaquo;</span></button>
+        <button class="pit-btn" onclick="goToStop(1)"><span>124.7CC ENGINE</span><span>&rsaquo;</span></button>
+        <button class="pit-btn" onclick="goToStop(2)"><span>240MM DISC</span><span>&rsaquo;</span></button>
+        <button class="pit-btn" onclick="goToStop(3)"><span>DIGITAL CLUSTER</span><span>&rsaquo;</span></button>
+        <button class="pit-btn" onclick="goToStop(4)"><span>CRUISE CONTROL</span><span>&rsaquo;</span></button>
+      </div>
+    </nav>
+
+    <nav class="pit-dock right" id="pit-right" aria-label="PIT 02">
+      <span class="bracket b-tl"></span><span class="bracket b-tr"></span><span class="bracket b-bl"></span><span class="bracket b-br"></span>
+      <div class="pit-header"><span class="ping-wrap"><span class="ping-ring"></span><span class="ping-dot"></span></span>PIT // 02</div>
+      <div class="pit-list">
+        <button class="pit-btn" onclick="goToStop(5)"><span>&lsaquo;</span><span>H-DRL LED</span></button>
+        <button class="pit-btn" onclick="goToStop(6)"><span>&lsaquo;</span><span>CHASSIS</span></button>
+        <button class="pit-btn" onclick="goToStop(7)"><span>&lsaquo;</span><span>COLOR VARIANTS</span></button>
+        <button class="pit-btn" onclick="goToStop(11)"><span>&lsaquo;</span><span>LOYALTY</span></button>
+        <button class="pit-btn" onclick="goToStop(12)"><span>&lsaquo;</span><span>SAREE GUARD</span></button>
+      </div>
+    </nav>
+
+    <nav class="nav-dock" id="nav-dock" aria-label="Consolidated Navigation">
+      <div class="pit-header"><span class="ping-wrap"><span class="ping-ring"></span><span class="ping-dot"></span></span>NAVIGATION</div>
+      <div class="pit-list">
+        <button class="pit-btn" onclick="goToStop(0)"><span>RACE LAUNCH</span><span>&lsaquo;</span></button>
+        <button class="pit-btn" onclick="goToStop(1)"><span>ENGINE POP-OUT</span><span>&lsaquo;</span></button>
+        <button class="pit-btn" onclick="goToStop(2)"><span>240MM DISC</span><span>&lsaquo;</span></button>
+        <button class="pit-btn" onclick="goToStop(4)"><span>CRUISE CONTROL</span><span>&lsaquo;</span></button>
+        <button class="pit-btn" onclick="goToStop(5)"><span>H-DRL LED</span><span>&lsaquo;</span></button>
+        <button class="pit-btn" onclick="goToStop(6)"><span>DIAMOND CHASSIS</span><span>&lsaquo;</span></button>
+        <button class="pit-btn" onclick="goToStop(7)"><span>CANDY RED</span><span>&lsaquo;</span></button>
+        <button class="pit-btn" onclick="goToStop(8)"><span>NEXUS BLUE</span><span>&lsaquo;</span></button>
+        <button class="pit-btn" onclick="goToStop(9)"><span>AXIS GREY</span><span>&lsaquo;</span></button>
+        <button class="pit-btn" onclick="goToStop(10)"><span>BLACK &amp; RED</span><span>&lsaquo;</span></button>
+        <button class="pit-btn" onclick="goToStop(12)"><span>SAREE GUARD</span><span>&lsaquo;</span></button>
+        <button class="pit-btn" onclick="openFinalOverlay(true)"><span>BOOK GLAMOUR X</span><span>&lsaquo;</span></button>
+      </div>
+    </nav>
+
+    <div class="blade-cta" id="blade-cta" onclick="openFinalOverlay(true)">
+      <div class="blade-main">
+        <div class="blade-accent"></div>
+        <div class="blade-text"><small>EXPERIENCE THE</small><strong>HERO GLAMOUR X</strong></div>
+        <span class="blade-chev">&rsaquo;&rsaquo;</span>
+      </div>
+    </div>
+
+    <!-- Story Overlay (Stops 02-10) -->
+    <div class="story-overlay" id="story-overlay">
+      <div class="story-inner">
+        <h2 class="story-hero-title" id="story-title">HERO <span>GLAMOUR X</span></h2>
+        <div class="story-sub" id="story-sub">STOP 02 / 10</div>
+        <div class="red-rule"></div>
+        <div id="story-cards"></div>
+      </div>
+    </div>
+
+    <div class="sector-hud" id="sector-hud">STATUS: <strong>SECTOR 01 · RACE LAUNCH</strong></div>
+
+    <div class="scroll-mouse" onclick="goToStop(currentStop + 1)">
+      <div class="mouse-shell"><span class="mouse-pill"></span></div>
+      <div class="scroll-label"><span class="scroll-line"></span>SCROLL<span class="scroll-line"></span></div>
+    </div>
+
+    <div class="stop-nav">
+      <button class="stop-circle" id="prev-stop" type="button" disabled>&lsaquo;</button>
+      <div class="stop-readout" id="stop-readout">STOP 01 / 13</div>
+      <button class="stop-circle" id="next-stop" type="button">&rsaquo;</button>
+    </div>
+  </section>
+
+  <!-- Child 2: Shaastra-Exact Final Overlay (Feature Map + Sales Booking + Footer inside .about-panel-scroll) -->
+  <div class="final-overlay" id="final-overlay">
+    <div class="about-panel-scroll" id="final-scroll">
+      <div class="map-topbar">
+        <div style="font-family:'Archivo',sans-serif;font-weight:900;letter-spacing:0.25em;font-size:13px;">HERO GLAMOUR <span style="color:var(--red);">X</span></div>
+        <div style="display:flex;gap:10px;">
+          <button class="top-pill" type="button" onclick="exitFinalOverlay()">&laquo; BACK TO FILM</button>
+          <button class="top-pill" type="button" onclick="document.getElementById('sales').scrollIntoView({behavior:'smooth'})">BOOK RIDE</button>
+        </div>
+      </div>
+
+      <section class="feature-map-section" id="feature-map">
+        <div class="map-header">
+          <h2>FEATURE <span>MAP</span></h2>
+          <div class="octa-tabs">
+            <button class="octa-tab active" data-day="0">01 ENGINE</button>
+            <button class="octa-tab" data-day="1">02 CRUISE</button>
+            <button class="octa-tab" data-day="2">03 OPTICS</button>
+            <button class="octa-tab" data-day="3">04 COLORS</button>
+            <button class="octa-tab" data-day="4">05 SAFETY</button>
+          </div>
+        </div>
+
+        <div class="map-grid">
+          <div class="circuit-box">
+            <svg viewBox="0 0 920 560" aria-label="Glamour X Circuit Map">
+              <defs><filter id="glow"><feGaussianBlur stdDeviation="8" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter></defs>
+              <g class="circuit-g" id="circuit-g">
+                <path d="M120 420 C120 180, 320 110, 480 140 C640 170, 810 120, 800 280 C790 440, 560 470, 420 430 C280 390, 120 490, 120 420 Z" fill="none" stroke="rgba(225,6,0,0.45)" stroke-width="46" filter="url(#glow)"/>
+                <path d="M120 420 C120 180, 320 110, 480 140 C640 170, 810 120, 800 280 C790 440, 560 470, 420 430 C280 390, 120 490, 120 420 Z" fill="none" stroke="#18181f" stroke-width="34"/>
+                <path d="M120 420 C120 180, 320 110, 480 140 C640 170, 810 120, 800 280 C790 440, 560 470, 420 430 C280 390, 120 490, 120 420 Z" fill="none" stroke="rgba(255,255,255,0.4)" stroke-width="2" stroke-dasharray="12 12"/>
+                <circle cx="150" cy="340" r="14" fill="#e10600"/><text x="150" y="345" text-anchor="middle" fill="#fff" font-size="12" font-weight="bold">1</text>
+                <circle cx="470" cy="140" r="14" fill="#e10600"/><text x="470" y="145" text-anchor="middle" fill="#fff" font-size="12" font-weight="bold">2</text>
+                <circle cx="790" cy="240" r="14" fill="#e10600"/><text x="790" y="245" text-anchor="middle" fill="#fff" font-size="12" font-weight="bold">3</text>
+                <circle cx="610" cy="445" r="14" fill="#e10600"/><text x="610" y="450" text-anchor="middle" fill="#fff" font-size="12" font-weight="bold">4</text>
+                <circle cx="260" cy="440" r="14" fill="#e10600"/><text x="260" y="445" text-anchor="middle" fill="#fff" font-size="12" font-weight="bold">5</text>
+              </g>
+            </svg>
+          </div>
+
+          <div class="track-carousel" id="track-carousel">
+            <article class="event-card active" data-idx="0"><div class="event-num">01</div><h3>124.7cc XSens FI Engine</h3><p>9-sensor fuel injection, 10.7 bhp @ 7500 RPM, 5-speed gearbox, and Hero i3S idle stop-start.</p></article>
+            <article class="event-card" data-idx="1"><div class="event-num">02</div><h3>First-in-Class Cruise Control</h3><p>Thumb-activated Cruise Control switch on the right handlebar locks highway speed effortlessly.</p></article>
+            <article class="event-card" data-idx="2"><div class="event-num">03</div><h3>H-DRL LED &amp; Bluetooth</h3><p>All-LED projector headlamp with H-DRL + digital LCD cluster with turn-by-turn navigation.</p></article>
+            <article class="event-card" data-idx="3"><div class="event-num">04</div><h3>4 Fire-Scale Colorways</h3><p>Candy Blazing Red, Metallic Nexus Blue, Matte Axis Grey, and Sports Red &amp; Black.</p></article>
+            <article class="event-card" data-idx="4"><div class="event-num">05</div><h3>Saree Guard &amp; Foot Guard</h3><p>Built for real-world pillion safety—integrated Saree Guard and wide Foot Guard protect her every ride.</p></article>
+          </div>
+        </div>
+
+        <div class="sales-section" id="sales">
+          <div class="config-card">
+            <div class="font-mono" style="font-size:0.78rem;color:#ef4444;letter-spacing:0.15em;margin-bottom:0.5rem;">CONFIGURE YOUR GLAMOUR X</div>
+            <h2 style="font-family:'Archivo',sans-serif;font-style:italic;font-size:2.1rem;text-transform:uppercase;margin-bottom:0.9rem;">Select Livery &amp; Trim</h2>
+            <div class="swatches">
+              <button class="swatch active" data-color="#e10600" data-name="Candy Blazing Red"><span class="swatch-dot" style="background:#e10600;"></span>Candy Blazing Red</button>
+              <button class="swatch" data-color="#2563eb" data-name="Metallic Nexus Blue"><span class="swatch-dot" style="background:#2563eb;"></span>Metallic Nexus Blue</button>
+              <button class="swatch" data-color="#71717a" data-name="Matte Axis Grey"><span class="swatch-dot" style="background:#71717a;"></span>Matte Axis Grey</button>
+              <button class="swatch" data-color="#dc2626" data-name="Sports Red &amp; Black"><span class="swatch-dot" style="background:linear-gradient(135deg,#dc2626 50%,#18181b 50%);"></span>Sports Red &amp; Black</button>
+            </div>
+            <div class="variants">
+              <button class="variant-btn active" data-price="89998" data-variant="Glamour X Drum"><strong>Glamour X Drum</strong><small>Cruise Control + Saree Guard • ₹89,998</small></button>
+              <button class="variant-btn" data-price="94998" data-variant="Glamour X 240mm Disc"><strong>Glamour X 240mm Disc</strong><small>240mm Disc + Cruise Control • ₹94,998</small></button>
+            </div>
+            <div style="display:flex;justify-content:space-between;align-items:baseline;padding-top:1rem;border-top:1px solid var(--border);">
+              <strong id="price-display" style="font-family:'Archivo',sans-serif;font-size:2.5rem;">₹89,998</strong>
+              <span id="emi-display" class="font-mono" style="font-size:0.95rem;color:#a1a1aa;">Est. EMI ₹2,732/mo*</span>
+            </div>
+          </div>
+
+          <div class="config-card">
+            <div class="font-mono" style="font-size:0.78rem;color:#ef4444;letter-spacing:0.15em;margin-bottom:0.5rem;">PRIORITY TEST RIDE</div>
+            <h3 style="font-family:'Archivo',sans-serif;font-style:italic;font-size:1.95rem;text-transform:uppercase;margin-bottom:1.1rem;">Book Hero Glamour X</h3>
+            <form class="booking-form" id="booking-form">
+              <input type="text" id="rider-name" placeholder="Full Name" required />
+              <input type="tel" id="rider-phone" placeholder="Mobile Number (10 digits)" pattern="[0-9]{10}" required />
+              <input type="text" id="rider-city" placeholder="City / Pincode" required />
+              <button type="submit" class="skew-cta" style="width:100%;"><span>Reserve Priority Test Ride</span></button>
+            </form>
+            <div class="confirm-msg" id="confirm-msg"></div>
+          </div>
+        </div>
+      </section>
+
+      <footer>
+        <div class="footer-watermark">GLAMOUR X</div>
+        <div class="footer-inner">
+          <div>
+            <div style="font-family:'Archivo',sans-serif;font-weight:900;font-style:italic;font-size:2rem;">HERO GLAMOUR <span style="color:var(--red);">X</span></div>
+            <div class="font-mono" style="font-size:11px;color:#a1a1aa;margin-top:6px;">CRUISE CONTROL · 124.7CC XSENS FI · SAREE &amp; FOOT GUARD SAFETY</div>
+          </div>
+          <div class="font-mono" style="font-size:11px;color:#71717a;">&copy; Hero Glamour X Experience. Built with Universal UI/UX MCP.</div>
+        </div>
+      </footer>
+    </div>
+  </div>
+
+  <script>
+    // Dynamic Viewport, Aspect-Ratio & Resolution Adaptive Engine
+    function applyAdaptiveLayout() {
+      const w = window.innerWidth;
+      const h = window.innerHeight;
+      const aspect = w / Math.max(1, h);
+      const dpr = window.devicePixelRatio || 1;
+
+      // Classify live viewport aspect ratio (ultrawide, 16:9 widescreen, split-screen compact, and mobile portrait)
+      let mode = 'widescreen';
+      if (w < 680 || aspect < 0.78) mode = 'portrait';
+      else if (aspect < 1.38 || w < 1080) mode = 'compact';
+      else if (aspect >= 2.05) mode = 'ultrawide';
+      document.documentElement.dataset.aspect = mode;
+
+      // Compute balanced scale from both width & height so all HUD docks & controls autofit any screen
+      const refW = mode === 'portrait' ? 420 : 1440;
+      const refH = mode === 'portrait' ? 860 : 900;
+      const rawScale = Math.min(w / refW, h / refH);
+      const uiScale = Math.max(0.74, Math.min(1.48, rawScale));
+      const rootPx = (16 * uiScale).toFixed(2);
+
+      document.documentElement.style.fontSize = `${rootPx}px`;
+      document.documentElement.style.setProperty('--ui-scale', uiScale.toFixed(3));
+      document.documentElement.style.setProperty('--dpr', dpr.toFixed(2));
+    }
+
+    window.addEventListener('resize', applyAdaptiveLayout);
+    window.addEventListener('orientationchange', applyAdaptiveLayout);
+    applyAdaptiveLayout();
+
+    const vStack = document.getElementById('video-stack');
+    const vid = document.getElementById('glamour-video');
+    const pitLeft = document.getElementById('pit-left');
+    const pitRight = document.getElementById('pit-right');
+    const navDock = document.getElementById('nav-dock');
+    const bladeCta = document.getElementById('blade-cta');
+    const topActions = document.getElementById('top-actions');
+    const storyOverlay = document.getElementById('story-overlay');
+    const storyTitle = document.getElementById('story-title');
+    const storySub = document.getElementById('story-sub');
+    const storyCards = document.getElementById('story-cards');
+    const sectorHud = document.getElementById('sector-hud');
+    const stopReadout = document.getElementById('stop-readout');
+    const prevBtn = document.getElementById('prev-stop');
+    const nextBtn = document.getElementById('next-stop');
+    const finalOverlay = document.getElementById('final-overlay');
+    const finalScroll = document.getElementById('final-scroll');
+
+    const STOPS = [
+      { time: 1.5, sector: 'SECTOR 01 · RACE LAUNCH', cards: [] },
+      {
+        time: 5.5, sector: 'SECTOR 02 · ENGINE POP-OUT',
+        title: '124.7CC <span>XSENS FI</span>', sub: 'STOP 02 / 10 // 9-SENSOR FUEL-INJECTED POWERTRAIN',
+        cards: [{ tag: '01 // ENGINE POP-OUT', title: '124.7cc XSens FI', desc: '9 real-time ECU sensors deliver 10.7 bhp @ 7500 RPM, crisp 5-speed pull, and Hero i3S fuel savings.' }],
+      },
+      {
+        time: 14.0, sector: 'SECTOR 03 · 240MM DISC & ALLOYS',
+        title: '240MM <span>PETAL DISC</span>', sub: 'STOP 03 / 10 // INTEGRATED BRAKING SYSTEM (IBS)',
+        cards: [{ tag: '02 // WHEEL & DISC', title: '240mm Disc + IBS', desc: 'High-grip tubeless tires on 5-spoke black alloys with 240mm front disc and Integrated Braking System.' }],
+      },
+      {
+        time: 21.8, sector: 'SECTOR 04 · DIGITAL CLUSTER',
+        title: 'BLUETOOTH <span>CLUSTER</span>', sub: 'STOP 04 / 10 // TURN-BY-TURN NAV & CALL/SMS ALERTS',
+        cards: [{ tag: '03 // DIGITAL COCKPIT', title: 'Bluetooth LCD Console', desc: 'Full-digital cluster with turn-by-turn navigation, call/SMS alerts, real-time mileage, and USB charging.' }],
+      },
+      {
+        time: 25.0, sector: 'SECTOR 05 · CRUISE CONTROL',
+        title: 'CRUISE <span>CONTROL</span>', sub: 'STOP 05 / 10 // FIRST-IN-CLASS THUMB CRUISE SWITCH',
+        cards: [{ tag: '04 // FIRST-IN-CLASS', title: 'Thumb Cruise Control', desc: 'Lock steady highway speed effortlessly with the dedicated right-hand thumb Cruise Control switch.' }],
+      },
+      {
+        time: 34.5, sector: 'SECTOR 06 · H-DRL LED',
+        title: 'H-SIGNATURE <span>LED</span>', sub: 'STOP 06 / 10 // ALL-LED PROJECTOR HEADLAMP',
+        cards: [{ tag: '05 // OPTICS POP-OUT', title: 'All-LED + H-DRL', desc: 'High-intensity all-LED projector headlamp with signature H-DRL for crisp night & highway visibility.' }],
+      },
+      {
+        time: 44.5, sector: 'SECTOR 07 · DIAMOND CHASSIS',
+        title: 'DIAMOND <span>CHASSIS</span>', sub: 'STOP 07 / 10 // 180MM CLEARANCE & 5-STEP SHOCKS',
+        cards: [{ tag: '06 // CHASSIS SKELETON', title: 'Tubular Diamond Frame', desc: 'Rigid diamond frame with 180mm ground clearance, 5-step adjustable shocks, and side-stand cut-off.' }],
+      },
+      {
+        time: 51.0, sector: 'SECTOR 08 · CANDY BLAZING RED',
+        title: 'CANDY BLAZING <span>RED</span>', sub: 'STOP 08 / 13 // COLOR VARIANT 01 OF 04',
+        cards: [{
+          tag: '07 // LIVERY 01',
+          title: 'Candy Blazing Red',
+          desc: 'Deep metallic crimson tank and sculpted red shrouds revealed as the first racing fire-scale coat.',
+          colors: [['Candy Blazing Red', '#e10600']],
+        }],
+      },
+      {
+        time: 57.0, sector: 'SECTOR 09 · METALLIC NEXUS BLUE',
+        title: 'METALLIC NEXUS <span>BLUE</span>', sub: 'STOP 09 / 13 // COLOR VARIANT 02 OF 04',
+        cards: [{
+          tag: '08 // LIVERY 02',
+          title: 'Metallic Nexus Blue',
+          desc: 'Electric midnight-blue bodywork with crisp silver graphics emerges as the fire-scales peel away.',
+          colors: [['Metallic Nexus Blue', '#2563eb']],
+        }],
+      },
+      {
+        time: 62.0, sector: 'SECTOR 10 · MATTE AXIS GREY',
+        title: 'MATTE AXIS <span>GREY</span>', sub: 'STOP 10 / 13 // COLOR VARIANT 03 OF 04',
+        cards: [{
+          tag: '09 // LIVERY 03',
+          title: 'Matte Axis Grey',
+          desc: 'Stealth satin-matte graphite finish engineered for sharp contrast under street and track lights.',
+          colors: [['Matte Axis Grey', '#71717a']],
+        }],
+      },
+      {
+        time: 67.5, sector: 'SECTOR 11 · SPORTS RED & BLACK',
+        title: 'SPORTS RED <span>&amp; BLACK</span>', sub: 'STOP 11 / 13 // COLOR VARIANT 04 OF 04',
+        cards: [{
+          tag: '10 // LIVERY 04',
+          title: 'Black & Sports Red',
+          desc: 'Glossy obsidian black tank and cowl accented with aggressive Sports Red racing stripes.',
+          colors: [['Black & Sports Red', 'linear-gradient(135deg,#dc2626 50%,#18181b 50%)']],
+        }],
+      },
+      {
+        time: 70.5, sector: 'SECTOR 12 · STREET PRESENCE',
+        title: 'BUILT FOR <span>LOYALTY</span>', sub: 'STOP 12 / 13 // TURNS HEADS EVERYWHERE',
+        cards: [{ tag: '11 // PRESENCE', title: 'Turns Heads, Stays True', desc: 'Sculpted 3D tank shrouds and dual-tone graphics draw eyes—built for the rider loyal to the one who matters.' }],
+      },
+      {
+        time: 74.8, sector: 'SECTOR 13 · PILLION SAFETY',
+        title: 'SAREE &amp; <span>FOOT GUARD</span>', sub: 'STOP 13 / 13 // COMPLETE PILLION PROTECTION',
+        cards: [{ tag: '12 // PILLION SAFETY', title: 'Saree Guard & Foot Guard', desc: 'Full-coverage integrated Saree Guard, wide pillion Foot Guard, and plush dual shocks keep her 100% safe.' }],
+      },
+    ];
+
+    let currentStop = 0;
+    let targetStop = 0;
+    let isMoving = false;
+    let inFinalOverlay = false;
+    let wheelCooldown = 0;
+    let touchStartY = 0;
+
+    function syncUI(stopIdx, moving) {
+      isMoving = moving;
+      vStack.classList.toggle('is-moving', moving);
+      stopReadout.textContent = moving ? 'ADVANCING' : `STOP ${String(stopIdx + 1).padStart(2, '0')} / ${STOPS.length}`;
+      prevBtn.disabled = stopIdx === 0 || moving;
+      nextBtn.disabled = moving;
+      sectorHud.innerHTML = `STATUS: <strong>${moving ? 'PLAYING TO NEXT FEATURE' : STOPS[stopIdx].sector}</strong>`;
+
+      const isStop1 = !moving && stopIdx === 0;
+      pitLeft.classList.toggle('hidden', !isStop1);
+      pitRight.classList.toggle('hidden', !isStop1);
+      bladeCta.classList.toggle('hidden', !isStop1);
+      topActions.style.opacity = isStop1 ? '1' : '0';
+      topActions.style.pointerEvents = isStop1 ? 'auto' : 'none';
+
+      const isStory = !moving && stopIdx >= 1;
+      navDock.classList.toggle('visible', isStory);
+      storyOverlay.classList.toggle('visible', isStory);
+      if (isStory) {
+        const s = STOPS[stopIdx];
+        storyTitle.innerHTML = s.title;
+        storySub.textContent = s.sub;
+        storyCards.innerHTML = s.cards
+          .map((c) => {
+            const chips = c.colors
+              ? `<div class="color-chips">${c.colors.map(([name, hex]) => `<span class="color-chip"><i style="background:${hex}"></i>${name}</span>`).join('')}</div>`
+              : '';
+            return `<article class="chamfer-card"><div class="c-tag">${c.tag}</div><h3>${c.title}</h3><p>${c.desc}</p>${chips}</article>`;
+          })
+          .join('');
+      }
+    }
+
+    function openFinalOverlay(jumpToSales = false) {
+      vid.pause();
+      isMoving = false;
+      inFinalOverlay = true;
+      finalOverlay.classList.add('visible');
+      finalScroll.scrollTop = 0;
+      if (jumpToSales) {
+        setTimeout(() => {
+          document.getElementById('sales').scrollIntoView({ behavior: 'smooth' });
+        }, 250);
+      }
+    }
+    window.openFinalOverlay = openFinalOverlay;
+
+    function exitFinalOverlay() {
+      inFinalOverlay = false;
+      finalOverlay.classList.remove('visible');
+      syncUI(currentStop, false);
+    }
+    window.exitFinalOverlay = exitFinalOverlay;
+
+    function goToStop(idx) {
+      if (idx >= STOPS.length) {
+        openFinalOverlay(false);
+        return;
+      }
+      if (inFinalOverlay) exitFinalOverlay();
+      const next = Math.max(0, Math.min(STOPS.length - 1, idx));
+      targetStop = next;
+
+      // Single-step forward (wheel / Next Stop): play video smoothly from current stop to next stop
+      if (next === currentStop + 1 && vid.currentTime < STOPS[next].time) {
+        syncUI(next, true);
+        vid.playbackRate = 1.4;
+        vid.play().catch(() => {});
+      } else {
+        // Direct PIT / NAVIGATION skip (or backward step): jump immediately to target stop & pause
+        vid.pause();
+        currentStop = next;
+        vid.currentTime = STOPS[next].time;
+        syncUI(next, false);
+      }
+    }
+    window.goToStop = goToStop;
+
+    vid.addEventListener('timeupdate', () => {
+      if (!isMoving) return;
+      const goal = STOPS[targetStop].time;
+      if (vid.currentTime >= goal) {
+        vid.pause();
+        vid.currentTime = goal;
+        currentStop = targetStop;
+        syncUI(currentStop, false);
+      }
+    });
+
+    vid.addEventListener('loadedmetadata', () => {
+      syncUI(0, true);
+      vid.play().catch(() => syncUI(0, false));
+    });
+
+    // Shaastra-Exact Window-Level Virtual Scroll Handler (Zero native body scroll conflicts)
+    window.addEventListener('wheel', (e) => {
+      if (Math.abs(e.deltaY) < 10) return;
+
+      // Inside Stop 11 Overlay (.about-panel-scroll): allow natural scroll down through Feature Map -> Booking -> Footer
+      if (inFinalOverlay) {
+        if (e.deltaY < 0 && finalScroll.scrollTop <= 2) {
+          e.preventDefault();
+          const now = Date.now();
+          if (now - wheelCooldown < 500) return;
+          wheelCooldown = now;
+          exitFinalOverlay();
+        }
+        return;
+      }
+
+      // Allow scrolling inside consolidated NAVIGATION dock if pointer is over it
+      if (e.target.closest('.nav-dock')) return;
+
+      e.preventDefault();
+      const now = Date.now();
+      if (now - wheelCooldown < 420) return;
+      wheelCooldown = now;
+
+      if (e.deltaY > 0) goToStop(currentStop + 1);
+      else if (currentStop > 0) goToStop(currentStop - 1);
+    }, { passive: false });
+
+    window.addEventListener('touchstart', (e) => { touchStartY = e.touches[0].clientY; }, { passive: true });
+    window.addEventListener('touchend', (e) => {
+      if (inFinalOverlay) return;
+      const dy = touchStartY - e.changedTouches[0].clientY;
+      if (Math.abs(dy) < 35) return;
+      if (dy > 0) goToStop(currentStop + 1);
+      else if (currentStop > 0) goToStop(currentStop - 1);
+    }, { passive: true });
+
+    window.addEventListener('keydown', (e) => {
+      if (inFinalOverlay) return;
+      if (e.key === 'ArrowDown' || e.key === 'PageDown') { e.preventDefault(); goToStop(currentStop + 1); }
+      if (e.key === 'ArrowUp' || e.key === 'PageUp') { e.preventDefault(); if (currentStop > 0) goToStop(currentStop - 1); }
+    });
+
+    prevBtn.addEventListener('click', () => goToStop(currentStop - 1));
+    nextBtn.addEventListener('click', () => goToStop(currentStop + 1));
+
+    // Feature Map Circuit Camera & Carousel Sync
+    const circuitG = document.getElementById('circuit-g');
+    const octaTabs = [...document.querySelectorAll('.octa-tab')];
+    const eventCards = [...document.querySelectorAll('.event-card')];
+    const camTransforms = [
+      'translate(-40px, -10px) rotate(0deg)',
+      'translate(-20px, 20px) rotate(12deg)',
+      'translate(30px, 10px) rotate(-14deg)',
+      'translate(10px, -25px) rotate(18deg)',
+      'translate(-30px, -20px) rotate(-8deg)',
+    ];
+
+    function selectFeature(idx) {
+      octaTabs.forEach((t, i) => t.classList.toggle('active', i === idx));
+      eventCards.forEach((c, i) => c.classList.toggle('active', i === idx));
+      circuitG.style.transform = camTransforms[idx];
+      eventCards[idx].scrollIntoView({ behavior: 'smooth', inline: 'center', block: 'nearest' });
+    }
+    octaTabs.forEach((t, i) => t.addEventListener('click', () => selectFeature(i)));
+    eventCards.forEach((c, i) => c.addEventListener('click', () => selectFeature(i)));
+
+    // Sales Configurator
+    document.querySelectorAll('.swatch').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        document.querySelectorAll('.swatch').forEach((b) => b.classList.remove('active'));
+        btn.classList.add('active');
+        document.documentElement.style.setProperty('--red', btn.dataset.color);
+      });
+    });
+
+    let selectedVariant = 'Glamour X Drum';
+    document.querySelectorAll('.variant-btn').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        document.querySelectorAll('.variant-btn').forEach((b) => b.classList.remove('active'));
+        btn.classList.add('active');
+        const price = parseInt(btn.dataset.price, 10);
+        selectedVariant = btn.dataset.variant;
+        document.getElementById('price-display').textContent = `₹${price.toLocaleString('en-IN')}`;
+        const emi = Math.round((price * 0.85) / 28);
+        document.getElementById('emi-display').textContent = `Est. EMI ₹${emi.toLocaleString('en-IN')}/mo*`;
+      });
+    });
+
+    document.getElementById('booking-form').addEventListener('submit', (e) => {
+      e.preventDefault();
+      const name = document.getElementById('rider-name').value.trim();
+      const city = document.getElementById('rider-city').value.trim();
+      const activeColor = document.querySelector('.swatch.active')?.dataset.name || 'Candy Blazing Red';
+      const box = document.getElementById('confirm-msg');
+      box.style.display = 'block';
+      box.textContent = `Reserved! ${name}, your priority test ride for Hero ${selectedVariant} (${activeColor}) in ${city} is confirmed.`;
+    });
+  </script>
+</body>
+</html>

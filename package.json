@@ -1,0 +1,26 @@
+{
+  "name": "universal-uiux-mcp",
+  "version": "1.0.0",
+  "description": "Universal MCP server for Web & Android UI/UX design across 4 modes: Anti-AI-Slop, Cinematic Scroll, Spatial Bento, and Interactive 3D Touch-Reveal.",
+  "type": "module",
+  "main": "dist/index.js",
+  "bin": {
+    "universal-uiux-mcp": "dist/index.js"
+  },
+  "scripts": {
+    "build": "tsc",
+    "start": "node dist/index.js",
+    "dev": "tsc --watch"
+  },
+  "dependencies": {
+    "@modelcontextprotocol/sdk": "^1.12.0",
+    "zod": "^3.24.2"
+  },
+  "devDependencies": {
+    "@types/node": "^22.15.0",
+    "typescript": "^5.8.2"
+  },
+  "engines": {
+    "node": ">=18.0.0"
+  }
+}

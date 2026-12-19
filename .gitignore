@@ -1,0 +1,12 @@
+node_modules/
+dist/
+.env
+# Keep GitHub & Render deploys lean (only glamourx-promo-final-v3.mp4 is served)
+hero-glamour-site/assets/film-*.mp4
+hero-glamour-site/assets/film-*.jpg
+hero-glamour-site/assets/seg-*.mp4
+hero-glamour-site/assets/stop-*.jpg
+hero-glamour-site/assets/livery-*.jpg
+hero-glamour-site/assets/real-hero-glamour.jpg
+hero-glamour-site/assets/glamour-master-film.mp4
+hero-glamour-site/assets/concat.txt
