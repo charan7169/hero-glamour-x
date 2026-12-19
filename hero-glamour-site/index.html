@@ -262,7 +262,7 @@
     }
     .about-panel-scroll {
       position: absolute; inset: 0; overflow-x: hidden; overflow-y: auto; overscroll-behavior: contain;
-      -webkit-overflow-scrolling: touch; scroll-behavior: smooth;
+      touch-action: pan-y; -webkit-overflow-scrolling: touch; scroll-behavior: smooth;
     }
 
     .map-topbar {
@@ -395,14 +395,55 @@
     html[data-aspect="portrait"] .nav-dock,
     html[data-aspect="portrait"] .blade-cta,
     html[data-aspect="portrait"] .sector-hud { display: none; }
+    html[data-aspect="portrait"] .video-stack video {
+      object-fit: contain;
+      object-position: 50% 24%;
+      -webkit-mask-image: linear-gradient(180deg, transparent 0%, #000 10%, #000 84%, transparent 100%);
+      mask-image: linear-gradient(180deg, transparent 0%, #000 10%, #000 84%, transparent 100%);
+    }
     html[data-aspect="portrait"] .story-overlay {
       justify-content: flex-end;
-      padding: 72px 16px 128px;
-      background: linear-gradient(180deg, rgba(0,0,0,0.22) 0%, rgba(0,0,0,0.74) 55%, rgba(0,0,0,0.94) 100%);
+      padding: 4.5rem 1rem 6.2rem;
+      background: linear-gradient(180deg, transparent 0%, rgba(0,0,0,0.28) 42%, rgba(0,0,0,0.92) 68%, #030303 100%);
     }
     html[data-aspect="portrait"] .story-inner { max-width: 100%; }
+    html[data-aspect="portrait"] .story-hero-title { font-size: 1.75rem; }
+    html[data-aspect="portrait"] .chamfer-card { padding: 1rem 1.15rem; }
     html[data-aspect="portrait"] .map-grid,
     html[data-aspect="portrait"] .sales-section { grid-template-columns: 1fr; }
+    html[data-aspect="portrait"] .variants { grid-template-columns: 1fr; }
+
+    /* Android Phone Landscape (short height <= 540px) */
+    html[data-aspect="phone-landscape"] .pit-dock,
+    html[data-aspect="phone-landscape"] .blade-cta,
+    html[data-aspect="phone-landscape"] .top-sub,
+    html[data-aspect="phone-landscape"] .top-divider,
+    html[data-aspect="phone-landscape"] .sector-hud { display: none; }
+    html[data-aspect="phone-landscape"] .top-brand { top: 0.75rem; }
+    html[data-aspect="phone-landscape"] .top-actions { top: 0.65rem; }
+    html[data-aspect="phone-landscape"] .nav-dock {
+      display: block; top: 46%; width: 13rem; max-height: calc(100dvh - 6.5rem); padding: 0.65rem;
+    }
+    html[data-aspect="phone-landscape"] .pit-btn { padding: 0.42rem 0.65rem; font-size: 0.68rem; }
+    html[data-aspect="phone-landscape"] .story-overlay {
+      padding: 3.2rem 1.5rem 4.2rem;
+      justify-content: center;
+    }
+    html[data-aspect="phone-landscape"] .story-inner { max-width: calc(100% - 14.5rem); }
+    html[data-aspect="phone-landscape"] .story-hero-title { font-size: 1.85rem; }
+    html[data-aspect="phone-landscape"] .story-sub { margin: 0.35rem 0 0.6rem; font-size: 0.65rem; }
+    html[data-aspect="phone-landscape"] .red-rule { margin-bottom: 0.75rem; width: 110px; }
+    html[data-aspect="phone-landscape"] .chamfer-card {
+      padding: 0.8rem 1.15rem;
+      clip-path: polygon(10px 0, calc(100% - 10px) 0, 100% 10px, 100% 100%, 0 100%, 0 10px);
+      animation: none;
+    }
+    html[data-aspect="phone-landscape"] .scroll-mouse { bottom: 0.55rem; }
+    html[data-aspect="phone-landscape"] .mouse-shell { width: 1.45rem; height: 2.2rem; }
+    html[data-aspect="phone-landscape"] .stop-nav { bottom: 0.55rem; }
+    html[data-aspect="phone-landscape"] .stop-circle { width: 2.1rem; height: 2.1rem; }
+    html[data-aspect="phone-landscape"] .map-grid,
+    html[data-aspect="phone-landscape"] .sales-section { grid-template-columns: 1fr 1fr; gap: 1.25rem; }
 
     html[data-aspect="compact"] .pit-dock { width: 13.5rem; padding: 0.75rem; }
     html[data-aspect="compact"] .nav-dock { width: 14rem; }
@@ -613,18 +654,20 @@
       const aspect = w / Math.max(1, h);
       const dpr = window.devicePixelRatio || 1;
 
-      // Classify live viewport aspect ratio (ultrawide, 16:9 widescreen, split-screen compact, and mobile portrait)
+      // Classify live viewport aspect ratio (Android portrait, Android landscape, split-screen compact, 16:9, ultrawide)
       let mode = 'widescreen';
       if (w < 680 || aspect < 0.78) mode = 'portrait';
+      else if (h <= 540 && w > h) mode = 'phone-landscape';
       else if (aspect < 1.38 || w < 1080) mode = 'compact';
       else if (aspect >= 2.05) mode = 'ultrawide';
       document.documentElement.dataset.aspect = mode;
 
       // Compute balanced scale from both width & height so all HUD docks & controls autofit any screen
-      const refW = mode === 'portrait' ? 420 : 1440;
-      const refH = mode === 'portrait' ? 860 : 900;
+      const refW = mode === 'portrait' ? 400 : mode === 'phone-landscape' ? 920 : 1440;
+      const refH = mode === 'portrait' ? 840 : mode === 'phone-landscape' ? 460 : 900;
       const rawScale = Math.min(w / refW, h / refH);
-      const uiScale = Math.max(0.74, Math.min(1.48, rawScale));
+      const minScale = mode === 'phone-landscape' ? 0.72 : 0.78;
+      const uiScale = Math.max(minScale, Math.min(1.48, rawScale));
       const rootPx = (16 * uiScale).toFixed(2);
 
       document.documentElement.style.fontSize = `${rootPx}px`;
@@ -658,32 +701,32 @@
       { time: 1.5, sector: 'SECTOR 01 · RACE LAUNCH', cards: [] },
       {
         time: 5.5, sector: 'SECTOR 02 · ENGINE POP-OUT',
-        title: '124.7CC <span>XSENS FI</span>', sub: 'STOP 02 / 10 // 9-SENSOR FUEL-INJECTED POWERTRAIN',
+        title: '124.7CC <span>XSENS FI</span>', sub: 'STOP 02 / 13 // 9-SENSOR FUEL-INJECTED POWERTRAIN',
         cards: [{ tag: '01 // ENGINE POP-OUT', title: '124.7cc XSens FI', desc: '9 real-time ECU sensors deliver 10.7 bhp @ 7500 RPM, crisp 5-speed pull, and Hero i3S fuel savings.' }],
       },
       {
         time: 14.0, sector: 'SECTOR 03 · 240MM DISC & ALLOYS',
-        title: '240MM <span>PETAL DISC</span>', sub: 'STOP 03 / 10 // INTEGRATED BRAKING SYSTEM (IBS)',
+        title: '240MM <span>PETAL DISC</span>', sub: 'STOP 03 / 13 // INTEGRATED BRAKING SYSTEM (IBS)',
         cards: [{ tag: '02 // WHEEL & DISC', title: '240mm Disc + IBS', desc: 'High-grip tubeless tires on 5-spoke black alloys with 240mm front disc and Integrated Braking System.' }],
       },
       {
         time: 21.8, sector: 'SECTOR 04 · DIGITAL CLUSTER',
-        title: 'BLUETOOTH <span>CLUSTER</span>', sub: 'STOP 04 / 10 // TURN-BY-TURN NAV & CALL/SMS ALERTS',
+        title: 'BLUETOOTH <span>CLUSTER</span>', sub: 'STOP 04 / 13 // TURN-BY-TURN NAV & CALL/SMS ALERTS',
         cards: [{ tag: '03 // DIGITAL COCKPIT', title: 'Bluetooth LCD Console', desc: 'Full-digital cluster with turn-by-turn navigation, call/SMS alerts, real-time mileage, and USB charging.' }],
       },
       {
         time: 25.0, sector: 'SECTOR 05 · CRUISE CONTROL',
-        title: 'CRUISE <span>CONTROL</span>', sub: 'STOP 05 / 10 // FIRST-IN-CLASS THUMB CRUISE SWITCH',
+        title: 'CRUISE <span>CONTROL</span>', sub: 'STOP 05 / 13 // FIRST-IN-CLASS THUMB CRUISE SWITCH',
         cards: [{ tag: '04 // FIRST-IN-CLASS', title: 'Thumb Cruise Control', desc: 'Lock steady highway speed effortlessly with the dedicated right-hand thumb Cruise Control switch.' }],
       },
       {
         time: 34.5, sector: 'SECTOR 06 · H-DRL LED',
-        title: 'H-SIGNATURE <span>LED</span>', sub: 'STOP 06 / 10 // ALL-LED PROJECTOR HEADLAMP',
+        title: 'H-SIGNATURE <span>LED</span>', sub: 'STOP 06 / 13 // ALL-LED PROJECTOR HEADLAMP',
         cards: [{ tag: '05 // OPTICS POP-OUT', title: 'All-LED + H-DRL', desc: 'High-intensity all-LED projector headlamp with signature H-DRL for crisp night & highway visibility.' }],
       },
       {
         time: 44.5, sector: 'SECTOR 07 · DIAMOND CHASSIS',
-        title: 'DIAMOND <span>CHASSIS</span>', sub: 'STOP 07 / 10 // 180MM CLEARANCE & 5-STEP SHOCKS',
+        title: 'DIAMOND <span>CHASSIS</span>', sub: 'STOP 07 / 13 // 180MM CLEARANCE & 5-STEP SHOCKS',
         cards: [{ tag: '06 // CHASSIS SKELETON', title: 'Tubular Diamond Frame', desc: 'Rigid diamond frame with 180mm ground clearance, 5-step adjustable shocks, and side-stand cut-off.' }],
       },
       {
