@@ -74,9 +74,35 @@
       display: flex; align-items: center; gap: 14px;
     }
     .top-brand-title {
-      font-family: 'Archivo', sans-serif; font-size: clamp(0.95rem, 1.25vw, 1.35rem); font-weight: 900;
-      letter-spacing: 0.24em; text-transform: uppercase; cursor: pointer;
-      min-height: 44px; display: flex; align-items: center;
+      cursor: pointer; min-height: 44px; display: flex; align-items: center;
+    }
+    .brand-lockup {
+      display: inline-flex; align-items: center; gap: 9px; user-select: none;
+    }
+    .hero-emblem {
+      width: 24px; height: 24px; flex-shrink: 0;
+      filter: drop-shadow(0 0 8px rgba(225,6,0,0.45));
+    }
+    .hero-wordmark {
+      font-family: 'Archivo', sans-serif; font-weight: 800;
+      font-size: clamp(0.95rem, 1.15vw, 1.18rem);
+      letter-spacing: -0.02em; color: #ffffff; line-height: 1;
+    }
+    .brand-slash {
+      width: 1.5px; height: 15px; background: rgba(255,255,255,0.28);
+      transform: skewX(-18deg);
+    }
+    .glamourx-wordmark {
+      font-family: 'Archivo', sans-serif; font-style: italic; font-weight: 900;
+      font-size: clamp(0.95rem, 1.2vw, 1.25rem);
+      letter-spacing: 0.08em; text-transform: uppercase; line-height: 1;
+      background: linear-gradient(180deg, #ffffff 25%, #b4b4be 100%);
+      -webkit-background-clip: text; background-clip: text; color: transparent;
+    }
+    .glamourx-x {
+      color: #e10600; font-style: italic; font-weight: 900; margin-left: 2px;
+      -webkit-text-fill-color: #e10600;
+      text-shadow: 0 0 14px rgba(225,6,0,0.7);
     }
     .top-divider { width: 1px; height: 18px; background: rgba(255,255,255,0.22); }
     .top-sub {
@@ -643,7 +669,19 @@
     <div class="scrim"></div>
 
     <header class="top-brand">
-      <div class="top-brand-title" onclick="goToStop(0)">GLAMOUR X</div>
+      <div class="top-brand-title" onclick="goToStop(0)" aria-label="Hero Glamour X Home">
+        <span class="brand-lockup">
+          <svg class="hero-emblem" viewBox="0 0 32 32" fill="none" aria-hidden="true">
+            <path d="M5 4L12 7.5V15L5 12V4Z" fill="#e10600"/>
+            <path d="M5 14.5L12 17.5V28L5 25V14.5Z" fill="#e4e4e7"/>
+            <path d="M27 4L20 7.5V28L27 25V4Z" fill="#e10600"/>
+            <path d="M12 13.5L20 10.5V16.5L12 19.5V13.5Z" fill="#ffffff"/>
+          </svg>
+          <span class="hero-wordmark">Hero</span>
+          <span class="brand-slash"></span>
+          <span class="glamourx-wordmark">GLAMOUR<span class="glamourx-x">X</span></span>
+        </span>
+      </div>
       <span class="top-divider"></span>
       <span class="top-sub">CONCEPT SHOWCASE</span>
     </header>
@@ -755,7 +793,17 @@
   <div class="final-overlay" id="final-overlay">
     <div class="about-panel-scroll" id="final-scroll">
       <div class="map-topbar">
-        <div style="font-family:'Archivo',sans-serif;font-weight:900;letter-spacing:0.22em;font-size:0.9rem;">HERO GLAMOUR <span style="color:var(--red);">X</span></div>
+        <div class="brand-lockup" onclick="exitFinalOverlay()" style="cursor:pointer;" role="button" tabindex="0" aria-label="Back to Hero Glamour X Film">
+          <svg class="hero-emblem" viewBox="0 0 32 32" fill="none" aria-hidden="true">
+            <path d="M5 4L12 7.5V15L5 12V4Z" fill="#e10600"/>
+            <path d="M5 14.5L12 17.5V28L5 25V14.5Z" fill="#e4e4e7"/>
+            <path d="M27 4L20 7.5V28L27 25V4Z" fill="#e10600"/>
+            <path d="M12 13.5L20 10.5V16.5L12 19.5V13.5Z" fill="#ffffff"/>
+          </svg>
+          <span class="hero-wordmark">Hero</span>
+          <span class="brand-slash"></span>
+          <span class="glamourx-wordmark">GLAMOUR<span class="glamourx-x">X</span></span>
+        </div>
         <div style="display:flex;gap:10px;">
           <button class="top-pill" type="button" onclick="exitFinalOverlay()">&laquo; BACK TO FILM</button>
           <button class="top-pill" type="button" onclick="document.getElementById('sales').scrollIntoView({behavior:'smooth'})">BOOK RIDE</button>
@@ -956,14 +1004,14 @@
         cards: [{ tag: '10 // LIVERY 04', title: 'Black & Sports Red', desc: 'Glossy obsidian black tank and cowl accented with aggressive Sports Red racing stripes.', colors: [['Black & Sports Red', 'linear-gradient(135deg,#dc2626 50%,#18181b 50%)']] }],
       },
       {
-        time: 70.5, sector: 'SECTOR 12 · STREET PRESENCE',
+        time: 69.5, sector: 'SECTOR 12 · STREET PRESENCE',
         title: 'ATTRACTS ALL. <span>LOYAL TO ONE.</span>',
         cards: [{
           signature: true,
           tag: '11 // HEARTTHROB PRESENCE',
-          title: 'Built to Turn Heads, Born to Stay True',
-          quote: '“Every girl looks. Only one rides.”',
-          desc: 'She steals every glance at the signal—yet never turns her head. Sculpted for the rider who commands every stare, but stays fiercely loyal to the one who claimed the pillion.',
+          title: 'Two Glances on the Street. One Rider Unmoved.',
+          quote: '“Every girl turns to look. Only his Heroine rides.”',
+          desc: 'Even when random heads turn at the corner, a true Hero keeps his eyes ahead—built to command attention on the street while staying loyal to the girl who owns his pillion.',
           badges: ['3D Sculpted Shrouds', 'Dual-Tone Presence', 'Loyal to One']
         }],
       },
@@ -973,15 +1021,15 @@
         cards: [],
       },
       {
-        time: 76.5, sector: 'SECTOR 14 · THE GENTLEMAN CODE',
-        title: 'BUILT FOR A TRUE <span>GENTLEMAN RIDER</span>',
+        time: 76.5, sector: 'SECTOR 14 · THE HERO & HEROINE CODE',
+        title: 'THE HERO FOR <span>HIS HEROINE</span>',
         centerpiece: true,
-        eyebrow: 'PILLION EDITION // LOYALTY & CARE',
-        quote: '“Every eye turns when you arrive—yet your focus never wavers. Engineered to look after her comfort, her smile, and every mile beside you.”',
+        eyebrow: 'HERO GLAMOUR X // THE HERO & HIS HEROINE',
+        quote: '“When two girls turn their heads, a true Hero doesn’t blink—because his Heroine already owns the pillion. Built by Hero, engineered for the gentleman who puts her safety and smile first.”',
         pillars: [
-          { num: '01 // LOYALTY', title: 'Attracts All. Loyal to One.', desc: 'Commands every glance at the signal without ever turning its head—built for the rider committed to the one on his pillion.' },
-          { num: '02 // COMFORT', title: 'Effortless Together', desc: 'Plush wide pillion seating and tuned dual shocks absorb every bump so she relaxes and enjoys the ride.' },
-          { num: '03 // SAFETY', title: 'Saree & Foot Guard', desc: 'Full-coverage integrated Saree Guard and wide Foot Guard keep her protected on every turn and highway stretch.' }
+          { num: "01 // HERO'S LOYALTY", title: 'Two Glances. One Heroine.', desc: 'Random stares fade at the green light. A true Hero rides with poise—unshaken, loyal, and proud of the one beside him.' },
+          { num: "02 // HEROINE'S COMFORT", title: 'Effortless Together', desc: 'Plush wide pillion seating and tuned dual shocks cushion every mile so your Heroine rides in pure comfort.' },
+          { num: '03 // PILLION SAFETY', title: 'Saree & Foot Guard', desc: 'Full-coverage integrated Saree Guard and wide Foot Guard protect her on every turn and highway stretch.' }
         ],
         cards: [],
       },
