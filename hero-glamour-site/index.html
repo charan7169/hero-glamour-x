@@ -314,6 +314,7 @@
     .story-overlay.is-centerpiece .story-inner {
       max-width: min(860px, 100%);
       width: 100%;
+      margin: 0 auto;
       display: flex;
       flex-direction: column;
       align-items: center;
@@ -410,12 +411,18 @@
     .gentleman-cta:hover { transform: translateY(-2px); box-shadow: 0 16px 38px rgba(225,6,0,0.58); }
     @media (max-width: 780px) {
       .story-overlay.is-centerpiece {
-        justify-content: center;
-        padding: 4.5rem 0.9rem max(5.6rem, 92px);
+        justify-content: flex-start;
+        overflow-y: auto;
+        pointer-events: auto;
+        padding: 4.85rem 0.9rem 5.75rem;
       }
-      .gentleman-stage { padding: 1rem; max-height: calc(100dvh - 11.5rem); overflow-y: auto; }
-      .gentleman-pillars { grid-template-columns: 1fr; gap: 0.6rem; margin-bottom: 1rem; }
-      .g-pillar { padding: 0.75rem 0.85rem; }
+      .story-overlay.is-centerpiece .story-hero-title {
+        font-size: clamp(1.5rem, 6vw, 2.15rem);
+      }
+      .gentleman-stage { padding: 0.95rem; }
+      .gentleman-quote { font-size: 0.94rem; margin-bottom: 0.9rem; }
+      .gentleman-pillars { grid-template-columns: 1fr; gap: 0.55rem; margin-bottom: 0.9rem; }
+      .g-pillar { padding: 0.7rem 0.85rem; }
     }
 
     .mobile-hero-cta {
