@@ -148,48 +148,6 @@
       font-family: 'JetBrains Mono', monospace; font-size: 0.85rem; text-transform: uppercase; cursor: pointer;
     }
 
-    /* Pit-Wall Docks */
-    .pit-dock {
-      position: fixed; top: 47%; transform: translateY(-50%); z-index: 40;
-      width: 15.2rem; max-height: calc(100dvh - 11.5rem); overflow-y: auto; scrollbar-width: none;
-      border-radius: 0.85rem; border: 1px solid rgba(239, 68, 68, 0.5);
-      background: rgba(0, 0, 0, 0.85); backdrop-filter: blur(24px);
-      padding: 0.95rem; box-shadow: 0 0 30px rgba(239, 68, 68, 0.25);
-      transition: opacity 240ms var(--ease), transform 240ms var(--ease);
-    }
-    .pit-dock::-webkit-scrollbar { display: none; }
-    .pit-dock.left { left: clamp(14px, 2vw, 36px); }
-    .pit-dock.right { right: clamp(14px, 2vw, 36px); }
-    .pit-dock.hidden { opacity: 0; pointer-events: none; transform: translateY(-50%) scale(0.95); }
-
-    .bracket { position: absolute; width: 10px; height: 10px; border-color: #ef4444; border-style: solid; pointer-events: none; }
-    .b-tl { top: 4px; left: 4px; border-width: 2px 0 0 2px; }
-    .b-tr { top: 4px; right: 4px; border-width: 2px 2px 0 0; }
-    .b-bl { bottom: 4px; left: 4px; border-width: 0 0 2px 2px; }
-    .b-br { bottom: 4px; right: 4px; border-width: 0 2px 2px 0; }
-    .pit-header {
-      display: flex; align-items: center; gap: 8px; margin-bottom: 0.75rem;
-      font-family: 'JetBrains Mono', monospace; font-size: 0.75rem; font-weight: 900;
-      letter-spacing: 0.15em; color: #ef4444;
-    }
-    .ping-wrap { position: relative; width: 8px; height: 8px; }
-    .ping-ring { position: absolute; inset: 0; border-radius: 9999px; background: #ef4444; animation: ping 1.4s cubic-bezier(0,0,0.2,1) infinite; }
-    .ping-dot { position: relative; display: block; width: 8px; height: 8px; border-radius: 9999px; background: #ef4444; }
-    @keyframes ping { 75%, 100% { transform: scale(2.2); opacity: 0; } }
-
-    .pit-list { display: flex; flex-direction: column; gap: 0.42rem; }
-    .pit-btn {
-      display: flex; align-items: center; justify-content: space-between; width: 100%;
-      min-height: 38px; padding: 0.55rem 0.8rem; border-radius: 0.5rem; border: 1px solid rgba(255,255,255,0.12);
-      background: linear-gradient(90deg, rgba(255,255,255,0.04), transparent);
-      color: #e4e4e7; font-family: 'JetBrains Mono', monospace; font-size: 0.72rem;
-      text-transform: uppercase; letter-spacing: 0.08em; cursor: pointer;
-      transition: transform 180ms var(--ease), border-color 180ms;
-    }
-    .pit-dock.left .pit-btn:hover { transform: translateX(6px); border-color: #ef4444; }
-    .pit-dock.right .pit-btn:hover { transform: translateX(-6px); border-color: #ef4444; }
-    .pit-btn.active { border-color: #ef4444; color: #fff; background: rgba(225,6,0,0.22); }
-
     /* Skewed Blade CTA */
     .blade-cta {
       position: fixed; bottom: 5.2rem; right: clamp(16px, 3vw, 40px); z-index: 35;
@@ -600,7 +558,7 @@
 
     /* Responsive Mobile & Portrait */
     @media (max-width: 960px) {
-      .pit-dock, .blade-cta, .top-sub, .top-divider, .sector-hud { display: none !important; }
+      .blade-cta, .top-sub, .top-divider, .sector-hud { display: none !important; }
       .mobile-menu-btn { display: inline-flex; }
       .top-brand-title { font-size: 0.95rem; letter-spacing: 0.14em; }
       .top-actions { gap: 8px; }
@@ -639,7 +597,6 @@
       font-size: clamp(3rem, 15vw, 5.5rem);
     }
 
-    html[data-aspect="phone-landscape"] .pit-dock,
     html[data-aspect="phone-landscape"] .blade-cta,
     html[data-aspect="phone-landscape"] .top-sub,
     html[data-aspect="phone-landscape"] .top-divider,
@@ -700,30 +657,6 @@
         <button onclick="toggleMobileDrawer(false); openFinalOverlay(true)" style="background:#e10600;border-color:#e10600;">Configure &amp; Book Ride</button>
       </div>
     </div>
-
-    <nav class="pit-dock left" id="pit-left" aria-label="PIT 01">
-      <span class="bracket b-tl"></span><span class="bracket b-tr"></span><span class="bracket b-bl"></span><span class="bracket b-br"></span>
-      <div class="pit-header"><span class="ping-wrap"><span class="ping-ring"></span><span class="ping-dot"></span></span>PIT // 01</div>
-      <div class="pit-list">
-        <button class="pit-btn active" onclick="goToStop(0)"><span>RACE LAUNCH</span><span>&rsaquo;</span></button>
-        <button class="pit-btn" onclick="goToStop(1)"><span>124.7CC ENGINE</span><span>&rsaquo;</span></button>
-        <button class="pit-btn" onclick="goToStop(2)"><span>240MM DISC</span><span>&rsaquo;</span></button>
-        <button class="pit-btn" onclick="goToStop(3)"><span>DIGITAL CLUSTER</span><span>&rsaquo;</span></button>
-        <button class="pit-btn" onclick="goToStop(4)"><span>CRUISE CONTROL</span><span>&rsaquo;</span></button>
-      </div>
-    </nav>
-
-    <nav class="pit-dock right" id="pit-right" aria-label="PIT 02">
-      <span class="bracket b-tl"></span><span class="bracket b-tr"></span><span class="bracket b-bl"></span><span class="bracket b-br"></span>
-      <div class="pit-header"><span class="ping-wrap"><span class="ping-ring"></span><span class="ping-dot"></span></span>PIT // 02</div>
-      <div class="pit-list">
-        <button class="pit-btn" onclick="goToStop(5)"><span>&lsaquo;</span><span>H-DRL LED</span></button>
-        <button class="pit-btn" onclick="goToStop(6)"><span>&lsaquo;</span><span>CHASSIS</span></button>
-        <button class="pit-btn" onclick="goToStop(7)"><span>&lsaquo;</span><span>COLOR VARIANTS</span></button>
-        <button class="pit-btn" onclick="goToStop(11)"><span>&lsaquo;</span><span>LOYALTY</span></button>
-        <button class="pit-btn" onclick="goToStop(12)"><span>&lsaquo;</span><span>SAREE GUARD</span></button>
-      </div>
-    </nav>
 
     <button class="blade-cta" id="blade-cta" type="button" aria-label="Experience the Hero Glamour X" onclick="openFinalOverlay(true)">
       <div class="blade-main">
@@ -892,8 +825,6 @@
     const scrollRoot = document.getElementById('scroll-root');
     const vStack = document.getElementById('video-stack');
     const vid = document.getElementById('glamour-video');
-    const pitLeft = document.getElementById('pit-left');
-    const pitRight = document.getElementById('pit-right');
     const bladeCta = document.getElementById('blade-cta');
     const storyOverlay = document.getElementById('story-overlay');
     const storyTitle = document.getElementById('story-title');
@@ -1035,8 +966,6 @@
       const s = STOPS[stopIdx];
       const isCenterpiece = !moving && !!s.centerpiece;
       scrollRoot.classList.toggle('is-blurred-finale', isCenterpiece);
-      pitLeft.classList.toggle('hidden', !isStop1);
-      pitRight.classList.toggle('hidden', !isStop1);
       bladeCta.classList.toggle('hidden', !isStop1);
 
       storyOverlay.classList.toggle('visible', !moving);
