@@ -261,6 +261,40 @@
     }
     .color-chip i { width: 11px; height: 11px; border-radius: 9999px; display: inline-block; }
 
+    /* Signature Editorial Card for Loyalty & Pillion Finale */
+    .chamfer-card.signature-card {
+      position: relative;
+      background: linear-gradient(135deg, rgba(190,18,60,0.44), rgba(14,8,12,0.96) 58%, rgba(217,119,6,0.20));
+      border: 1px solid rgba(251,113,133,0.68);
+      box-shadow: 0 18px 46px rgba(190,18,60,0.22), inset 0 1px 0 rgba(255,228,230,0.18);
+    }
+    .chamfer-card.signature-card .c-tag { color: #fda4af; }
+    .sig-quote {
+      display: inline-block;
+      margin: 0.25rem 0 0.65rem;
+      padding: 0.38rem 0.85rem;
+      border-left: 3px solid #fb7185;
+      background: rgba(251,113,133,0.12);
+      border-radius: 0 8px 8px 0;
+      font-family: 'Archivo', sans-serif;
+      font-style: italic;
+      font-weight: 700;
+      font-size: 0.96rem;
+      color: #ffe4e6;
+      letter-spacing: 0.02em;
+    }
+    .sig-badges {
+      display: flex; flex-wrap: wrap; gap: 0.45rem; margin-top: 0.85rem;
+    }
+    .sig-badge {
+      padding: 0.35rem 0.72rem; border-radius: 9999px;
+      background: rgba(255,255,255,0.06);
+      border: 1px solid rgba(251,113,133,0.38);
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 0.7rem; letter-spacing: 0.06em;
+      color: #fecdd3; text-transform: uppercase;
+    }
+
     .mobile-hero-cta {
       display: none; margin-top: 1rem; min-height: 46px; padding: 0 1.4rem;
       border: none; border-radius: 10px; background: var(--cta-bg); color: #fff;
@@ -618,7 +652,7 @@
             <article class="event-card" data-idx="1"><div class="event-num">02</div><h3>First-in-Class Cruise Control</h3><p>Thumb-activated Cruise Control switch on the right handlebar locks highway speed effortlessly.</p></article>
             <article class="event-card" data-idx="2"><div class="event-num">03</div><h3>H-DRL LED &amp; Bluetooth</h3><p>All-LED projector headlamp with H-DRL + digital LCD cluster with turn-by-turn navigation.</p></article>
             <article class="event-card" data-idx="3"><div class="event-num">04</div><h3>4 Fire-Scale Colorways</h3><p>Candy Blazing Red, Metallic Nexus Blue, Matte Axis Grey, and Black &amp; Sports Red.</p></article>
-            <article class="event-card" data-idx="4"><div class="event-num">05</div><h3>Spoil Her. Keep Her Safe.</h3><p>Attracts every glance, stays loyal to one—plush pillion comfort, integrated Saree Guard, and wide Foot Guard built to treat your girl right on every ride.</p></article>
+            <article class="event-card" data-idx="4"><div class="event-num">05</div><h3>Treat Her Right. Keep Her Safe.</h3><p>Attracts every glance, stays loyal to one—plush pillion comfort, integrated Saree Guard, and wide Foot Guard built to look after her on every ride.</p></article>
           </div>
         </div>
 
@@ -779,12 +813,26 @@
       {
         time: 70.5, sector: 'SECTOR 12 · STREET PRESENCE',
         title: 'ATTRACTS ALL. <span>LOYAL TO ONE.</span>',
-        cards: [{ tag: '11 // HEARTTHROB PRESENCE', title: 'Every Girl Looks. Only One Rides.', desc: 'She steals every glance at the signal—yet never turns her head. Built for the rider who catches every eye, but stays fiercely loyal to the girl who claimed the pillion.' }],
+        cards: [{
+          signature: true,
+          tag: '11 // HEARTTHROB PRESENCE',
+          title: 'Built to Turn Heads, Born to Stay True',
+          quote: '“Every girl looks. Only one rides.”',
+          desc: 'She steals every glance at the signal—yet never turns her head. Sculpted for the rider who commands every stare, but stays fiercely loyal to the one who claimed the pillion.',
+          badges: ['3D Sculpted Shrouds', 'Dual-Tone Presence', 'Loyal to One']
+        }],
       },
       {
         time: 74.8, sector: 'SECTOR 13 · PILLION SAFETY',
-        title: 'SPOIL HER. <span>KEEP HER SAFE.</span>',
-        cards: [{ tag: '12 // PILLION COMFORT & SAFETY', title: 'Made to Treat Your Girl Right', desc: 'A real gentleman never lets her worry about the ride. Plush wide pillion seat, smooth dual shocks, integrated Saree Guard, and wide Foot Guard let her lean back, feel spoiled, and enjoy every mile in total safety.' }],
+        title: 'TREAT HER RIGHT. <span>KEEP HER SAFE.</span>',
+        cards: [{
+          signature: true,
+          tag: '12 // PILLION COMFORT & SAFETY',
+          title: 'Made to Look After Her',
+          quote: '“A true rider makes every mile feel effortless and safe for her.”',
+          desc: 'Plush wide pillion seating, balanced dual shocks, an integrated Saree Guard, and wide Foot Guard let her lean back, feel cared for, and enjoy every ride in total confidence.',
+          badges: ['Integrated Saree Guard', 'Wide Foot Guard', 'Plush Pillion Seat']
+        }],
       },
     ];
 
@@ -832,7 +880,12 @@
           const chips = c.colors
             ? `<div class="color-chips">${c.colors.map(([name, hex]) => `<span class="color-chip"><i style="background:${hex}"></i>${name}</span>`).join('')}</div>`
             : '';
-          return `<article class="chamfer-card"><div class="c-tag">${c.tag}</div><h3>${c.title}</h3><p>${c.desc}</p>${chips}</article>`;
+          const quote = c.quote ? `<div class="sig-quote">${c.quote}</div>` : '';
+          const badges = c.badges
+            ? `<div class="sig-badges">${c.badges.map((b) => `<span class="sig-badge">${b}</span>`).join('')}</div>`
+            : '';
+          const cls = c.signature ? 'chamfer-card signature-card' : 'chamfer-card';
+          return `<article class="${cls}"><div class="c-tag">${c.tag}</div><h3>${c.title}</h3>${quote}<p>${c.desc}</p>${chips}${badges}</article>`;
         })
         .join('');
     }
