@@ -408,7 +408,11 @@
     }
     html[data-aspect="portrait"] .story-inner { max-width: 100%; }
     html[data-aspect="portrait"] .story-hero-title { font-size: 1.75rem; }
-    html[data-aspect="portrait"] .chamfer-card { padding: 1rem 1.15rem; }
+    html[data-aspect="portrait"] .chamfer-card {
+      padding: 1rem 1.15rem;
+      clip-path: polygon(10px 0, calc(100% - 10px) 0, 100% 10px, 100% 100%, 0 100%, 0 10px);
+      animation: none;
+    }
     html[data-aspect="portrait"] .map-grid,
     html[data-aspect="portrait"] .sales-section { grid-template-columns: 1fr; }
     html[data-aspect="portrait"] .variants { grid-template-columns: 1fr; }
