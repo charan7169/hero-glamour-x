@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Hero Glamour X — Racing Experience &amp; Concept Showcase</title>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
-  <link href="https://fonts.googleapis.com/css2?family=Archivo:ital,wdth,wght@0,62..125,400..900;1,62..125,400..900&family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;700;800&display=swap" rel="stylesheet" />
+  <link href="https://fonts.googleapis.com/css2?family=Archivo:ital,wdth,wght@0,62..125,400..900;1,62..125,400..900&family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;700;800&family=Kaushan+Script&display=swap" rel="stylesheet" />
   <style>
     :root {
       --bg: #030303;
@@ -77,32 +77,35 @@
       cursor: pointer; min-height: 44px; display: flex; align-items: center;
     }
     .brand-lockup {
-      display: inline-flex; align-items: center; gap: 9px; user-select: none;
+      display: inline-flex; align-items: center; gap: 10px; user-select: none;
     }
-    .hero-emblem {
-      width: 24px; height: 24px; flex-shrink: 0;
-      filter: drop-shadow(0 0 8px rgba(225,6,0,0.45));
+    .hero-logo-badge {
+      display: inline-flex; align-items: center; justify-content: center;
+      height: 30px; padding: 3px 9px; border-radius: 7px;
+      background: rgba(255,255,255,0.96);
+      box-shadow: 0 2px 10px rgba(0,0,0,0.45);
+      flex-shrink: 0;
     }
-    .hero-wordmark {
-      font-family: 'Archivo', sans-serif; font-weight: 800;
-      font-size: clamp(0.95rem, 1.15vw, 1.18rem);
-      letter-spacing: -0.02em; color: #ffffff; line-height: 1;
+    .hero-logo-img {
+      height: 20px; width: auto; display: block;
     }
     .brand-slash {
-      width: 1.5px; height: 15px; background: rgba(255,255,255,0.28);
+      width: 1.5px; height: 18px; background: rgba(255,255,255,0.28);
       transform: skewX(-18deg);
     }
     .glamourx-wordmark {
-      font-family: 'Archivo', sans-serif; font-style: italic; font-weight: 900;
-      font-size: clamp(0.95rem, 1.2vw, 1.25rem);
-      letter-spacing: 0.08em; text-transform: uppercase; line-height: 1;
-      background: linear-gradient(180deg, #ffffff 25%, #b4b4be 100%);
+      font-family: 'Kaushan Script', cursive;
+      font-size: clamp(1.15rem, 1.45vw, 1.55rem);
+      font-weight: 400; letter-spacing: 0.02em; line-height: 1;
+      background: linear-gradient(180deg, #ffffff 25%, #d4d4d8 100%);
       -webkit-background-clip: text; background-clip: text; color: transparent;
+      text-shadow: 0 2px 12px rgba(255,255,255,0.12);
     }
     .glamourx-x {
-      color: #e10600; font-style: italic; font-weight: 900; margin-left: 2px;
-      -webkit-text-fill-color: #e10600;
-      text-shadow: 0 0 14px rgba(225,6,0,0.7);
+      font-family: 'Archivo', sans-serif; font-style: italic; font-weight: 900;
+      font-size: 0.92em; margin-left: 3px;
+      color: #e10600; -webkit-text-fill-color: #e10600;
+      text-shadow: 0 0 14px rgba(225,6,0,0.72);
     }
     .top-divider { width: 1px; height: 18px; background: rgba(255,255,255,0.22); }
     .top-sub {
@@ -671,15 +674,9 @@
     <header class="top-brand">
       <div class="top-brand-title" onclick="goToStop(0)" aria-label="Hero Glamour X Home">
         <span class="brand-lockup">
-          <svg class="hero-emblem" viewBox="0 0 32 32" fill="none" aria-hidden="true">
-            <path d="M5 4L12 7.5V15L5 12V4Z" fill="#e10600"/>
-            <path d="M5 14.5L12 17.5V28L5 25V14.5Z" fill="#e4e4e7"/>
-            <path d="M27 4L20 7.5V28L27 25V4Z" fill="#e10600"/>
-            <path d="M12 13.5L20 10.5V16.5L12 19.5V13.5Z" fill="#ffffff"/>
-          </svg>
-          <span class="hero-wordmark">Hero</span>
+          <span class="hero-logo-badge"><img class="hero-logo-img" src="assets/hero-logo.svg" alt="Hero MotoCorp" /></span>
           <span class="brand-slash"></span>
-          <span class="glamourx-wordmark">GLAMOUR<span class="glamourx-x">X</span></span>
+          <span class="glamourx-wordmark">Glamour<span class="glamourx-x">X</span></span>
         </span>
       </div>
       <span class="top-divider"></span>
@@ -794,15 +791,9 @@
     <div class="about-panel-scroll" id="final-scroll">
       <div class="map-topbar">
         <div class="brand-lockup" onclick="exitFinalOverlay()" style="cursor:pointer;" role="button" tabindex="0" aria-label="Back to Hero Glamour X Film">
-          <svg class="hero-emblem" viewBox="0 0 32 32" fill="none" aria-hidden="true">
-            <path d="M5 4L12 7.5V15L5 12V4Z" fill="#e10600"/>
-            <path d="M5 14.5L12 17.5V28L5 25V14.5Z" fill="#e4e4e7"/>
-            <path d="M27 4L20 7.5V28L27 25V4Z" fill="#e10600"/>
-            <path d="M12 13.5L20 10.5V16.5L12 19.5V13.5Z" fill="#ffffff"/>
-          </svg>
-          <span class="hero-wordmark">Hero</span>
+          <span class="hero-logo-badge"><img class="hero-logo-img" src="assets/hero-logo.svg" alt="Hero MotoCorp" /></span>
           <span class="brand-slash"></span>
-          <span class="glamourx-wordmark">GLAMOUR<span class="glamourx-x">X</span></span>
+          <span class="glamourx-wordmark">Glamour<span class="glamourx-x">X</span></span>
         </div>
         <div style="display:flex;gap:10px;">
           <button class="top-pill" type="button" onclick="exitFinalOverlay()">&laquo; BACK TO FILM</button>
@@ -1018,7 +1009,14 @@
       {
         time: 74.8, sector: 'SECTOR 13 · PILLION SAFETY',
         title: 'TREAT HER RIGHT. <span>KEEP HER SAFE.</span>',
-        cards: [],
+        cards: [{
+          signature: true,
+          tag: '12 // THE GENTLEMAN RIDER',
+          title: 'Built to Look After Her',
+          quote: '“A true gentleman rider never lets her worry about the road—only the view.”',
+          desc: 'Plush wide pillion seating, balanced dual shocks, an integrated Saree Guard, and wide Foot Guard let her lean back and enjoy every mile in total safety.',
+          badges: ['Integrated Saree Guard', 'Wide Foot Guard', 'Plush Pillion Seat']
+        }],
       },
       {
         time: 76.5, sector: 'SECTOR 14 · THE HERO & HEROINE CODE',
