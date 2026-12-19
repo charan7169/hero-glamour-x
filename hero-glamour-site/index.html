@@ -413,14 +413,35 @@
       .mobile-hero-cta { display: inline-flex; align-items: center; justify-content: center; }
       .story-overlay {
         justify-content: flex-end;
-        padding: 4.5rem 1rem 5.5rem;
-        background: linear-gradient(180deg, rgba(0,0,0,0.18) 0%, rgba(0,0,0,0.68) 54%, rgba(3,3,3,0.96) 100%);
+        padding: 4.5rem 1rem max(6rem, 96px);
+        background: linear-gradient(180deg, rgba(0,0,0,0.10) 0%, rgba(0,0,0,0.55) 52%, rgba(3,3,3,0.96) 100%);
       }
       .story-inner { max-width: 100%; }
-      .story-hero-title { font-size: clamp(1.85rem, 7vw, 2.75rem); }
+      .story-hero-title { font-size: clamp(1.75rem, 6.8vw, 2.65rem); }
+      .chamfer-card { padding: 0.95rem 1.15rem; }
       .scroll-mouse { left: 16px; transform: none; bottom: 0.75rem; }
       .stop-nav { right: 16px; bottom: 0.75rem; }
       .map-grid, .sales-section, .variants { grid-template-columns: 1fr; }
+    }
+
+    @media (max-width: 600px) {
+      #btn-specs-map { display: none; }
+    }
+
+    html[data-aspect="portrait"] .video-stack {
+      top: 3.75rem;
+      bottom: auto;
+      height: 50dvh;
+    }
+    html[data-aspect="portrait"] .video-stack video {
+      object-fit: contain;
+      object-position: center;
+      -webkit-mask-image: linear-gradient(180deg, transparent 0%, #000 8%, #000 90%, transparent 100%);
+      mask-image: linear-gradient(180deg, transparent 0%, #000 8%, #000 90%, transparent 100%);
+    }
+    html[data-aspect="portrait"] .watermark {
+      top: 7vh;
+      font-size: clamp(3rem, 15vw, 5.5rem);
     }
 
     html[data-aspect="phone-landscape"] .pit-dock,
