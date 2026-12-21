@@ -581,16 +581,16 @@
       .top-actions .top-pill:first-child { display: none; }
     }
 
+    /* Mobile Portrait: play 9:16 portrait video full-screen */
     html[data-aspect="portrait"] .video-stack {
-      top: 3.75rem;
-      bottom: auto;
-      height: 50dvh;
+      inset: 0;
+      height: 100dvh;
     }
     html[data-aspect="portrait"] .video-stack video {
-      object-fit: contain;
+      object-fit: cover;
       object-position: center;
-      -webkit-mask-image: linear-gradient(180deg, transparent 0%, #000 8%, #000 90%, transparent 100%);
-      mask-image: linear-gradient(180deg, transparent 0%, #000 8%, #000 90%, transparent 100%);
+      -webkit-mask-image: none;
+      mask-image: none;
     }
     html[data-aspect="portrait"] .watermark {
       top: 7vh;
@@ -821,6 +821,28 @@
     window.addEventListener('resize', applyAdaptiveLayout);
     window.addEventListener('orientationchange', applyAdaptiveLayout);
     applyAdaptiveLayout();
+
+    // Mobile Portrait: swap to 9:16 portrait video (same 77s timeline)
+    const VIDEO_LANDSCAPE = 'assets/glamourx-promo-final-v3.mp4';
+    const VIDEO_PORTRAIT = 'assets/glamourx-promo-v3-portrait.mp4';
+    function pickVideoSource() {
+      const v = document.getElementById('glamour-video');
+      if (!v) return;
+      const want = document.documentElement.dataset.aspect === 'portrait' ? VIDEO_PORTRAIT : VIDEO_LANDSCAPE;
+      if (v.getAttribute('src') === want) return;
+      const t = v.currentTime || 0;
+      const wasPlaying = !v.paused;
+      v.setAttribute('src', want);
+      v.addEventListener('loadedmetadata', function restore() {
+        v.removeEventListener('loadedmetadata', restore);
+        v.currentTime = t;
+        if (wasPlaying) v.play().catch(() => {});
+      });
+      v.load();
+    }
+    pickVideoSource();
+    window.addEventListener('resize', pickVideoSource);
+    window.addEventListener('orientationchange', pickVideoSource);
 
     const scrollRoot = document.getElementById('scroll-root');
     const vStack = document.getElementById('video-stack');
