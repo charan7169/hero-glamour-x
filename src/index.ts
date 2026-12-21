@@ -16,6 +16,12 @@ import {
   generateLtxVideo,
   FREE_PIXAZO_MODELS,
 } from "./pixazo.js";
+import {
+  GENERATOR_LIMITS,
+  buildPromoStoryboard,
+  buildFfmpegCommands,
+} from "./videoPipeline.js";
+import { selectWebsiteTemplate } from "./templates.js";
 
 const ModeEnum = z.enum([
   "anti-ai-slop",
@@ -218,6 +224,91 @@ server.tool(
     const result = await generateLtxVideo({ subject, mode });
     return {
       content: [{ type: "text", text: JSON.stringify(result, null, 2) }],
+    };
+  }
+);
+
+server.tool(
+  "tool_limits_lookup",
+  "Return verified free/paid limits, max clip length, aspect ratios, watermarks, and automation caveats for AI video/image generators before starting generation.",
+  {
+    toolName: z
+      .enum(["all", "gemini-veo", "google-flow", "ltx-video-pixazo", "videoexpander-ai", "magic-hour", "pixverse"])
+      .default("all")
+      .describe("Generator ID or 'all'"),
+  },
+  async ({ toolName }) => {
+    const data = toolName === "all" ? Object.values(GENERATOR_LIMITS) : GENERATOR_LIMITS[toolName];
+    return {
+      content: [{ type: "text", text: JSON.stringify(data, null, 2) }],
+    };
+  }
+);
+
+server.tool(
+  "plan_promo_storyboard",
+  "Build a keyframe-first, multi-ratio (16:9 + 9:16) promo video storyboard with a strict product Consistency Sheet, split-grid sizing, and HTML scroll-stop timing map (no burned-in text).",
+  {
+    productName: z.string().min(2),
+    exactModel: z.string().min(2),
+    targetRatios: z.array(z.string()).default(["16:9", "9:16"]),
+    fixedProductFacts: z.array(z.string()).min(1).describe("Facts that must never drift, e.g. 'single-cylinder engine', 'GLAMOUR lettering on tank'"),
+    allowTextOnVideo: z.boolean().default(false),
+    strictestClipMaxSec: z.number().min(2).max(15).default(5),
+    shots: z.array(
+      z.object({
+        name: z.string(),
+        durationSec: z.number().min(1).max(30),
+        cameraMove: z.string(),
+        productDetail: z.string(),
+        scrollStopTitle: z.string(),
+        scrollStopSubtitle: z.string().optional(),
+      })
+    ).min(1),
+  },
+  async (args) => {
+    const plan = buildPromoStoryboard(args);
+    return {
+      content: [{ type: "text", text: JSON.stringify(plan, null, 2) }],
+    };
+  }
+);
+
+server.tool(
+  "build_ffmpeg_pipeline",
+  "Generate phone-compatible ffmpeg/ffprobe commands (enforcing format=yuv420p, H.264 Main, -g 24, +faststart) for crossfade stitching, 9:16 blurred-background fill, frame extraction, or probing.",
+  {
+    operation: z.enum(["stitch_xfade", "blur_fill_916", "extract_frame", "probe_video"]),
+    inputs: z.array(z.string()).min(1),
+    output: z.string().optional(),
+    xfadeDurationSec: z.number().optional(),
+    clipDurationSec: z.number().optional(),
+    timestampSec: z.number().optional(),
+  },
+  async (args) => {
+    const result = buildFfmpegCommands(args);
+    return {
+      content: [{ type: "text", text: JSON.stringify(result, null, 2) }],
+    };
+  }
+);
+
+server.tool(
+  "select_website_template",
+  "Select the best free dynamic or standard static website template architecture, curated open-source template sources, and anti-mistake rules based on the user's prompt and website type.",
+  {
+    prompt: z.string().min(3).describe("User's website request or description"),
+    websiteType: z
+      .enum(["scroll-video-showcase", "saas-landing", "3d-interactive", "portfolio-agency", "ecommerce-product", "dashboard-app"])
+      .optional(),
+    dynamicPreference: z.enum(["free-dynamic", "standard-static", "auto"]).default("auto"),
+    brandName: z.string().optional(),
+    includeVideoSnippet: z.boolean().default(false),
+  },
+  async (args) => {
+    const rec = selectWebsiteTemplate(args);
+    return {
+      content: [{ type: "text", text: JSON.stringify(rec, null, 2) }],
     };
   }
 );
