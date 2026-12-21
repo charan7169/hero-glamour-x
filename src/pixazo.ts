@@ -69,7 +69,7 @@ export interface PixazoGenerationResult {
 }
 
 const ANTI_SLOP_NEGATIVE_PROMPT =
-  "neon purple cyan glow, cheesy 3d cartoon, plastic skin, oversaturated, cluttered background, watermark, text, typography, logo, blurry, lowres, generic sci-fi HUD, lens flare spam";
+  "video game render, 3d game asset, CGI, Unreal Engine, Blender, Unity, concept art, digital illustration, anime, cartoon, plastic toy, neon purple cyan glow, oversaturated, cluttered background, watermark, text, typography, logo, blurry, lowres, generic sci-fi HUD, lens flare spam";
 
 export function buildArtDirectedPrompt(subject: string, mode: DesignModeId): {
   prompt: string;
@@ -77,13 +77,13 @@ export function buildArtDirectedPrompt(subject: string, mode: DesignModeId): {
 } {
   const modeDirection: Record<DesignModeId, string> = {
     "anti-ai-slop":
-      "Architectural editorial studio photography, soft diffused natural daylight, clean off-white alabaster background (#FAFAFA), subtle matte paper texture, restrained neutral palette, generous negative space, Leica M11 50mm lens, minimal composition",
+      "Authentic DSLR editorial studio photograph, shot on Leica M11 50mm f/2.8, soft diffused natural daylight, clean off-white alabaster background (#FAFAFA), real physical material grain, minimal composition, zero CGI",
     "cinematic-scroll":
-      "High-contrast commercial product cinematography, dramatic rim lighting on deep obsidian studio backdrop (#0B0B0F), crisp silhouette centered in frame for scroll-scrubbing, ultra-sharp macro texture, no text",
+      "Authentic DSLR commercial product photograph, shot on Canon EOS R5 85mm f/2.8, physical studio softbox rim lighting on deep obsidian backdrop (#0B0B0F), real machined metal and polymer micro-texture, crisp silhouette centered in frame, zero CGI or game-render look, no text",
     "spatial-bento":
-      "Minimalist industrial design object on neutral warm-grey matte studio surface (#F7F7F8), Dieter Rams tactile aesthetic, soft ambient occlusion shadow, clean geometric framing",
+      "Authentic DSLR industrial design photograph on neutral warm-grey matte surface (#F7F7F8), Dieter Rams tactile aesthetic, natural studio shadow, real physical textures, zero 3D render look",
     "interactive-3d":
-      "Abstract refractive glass and dark obsidian mineral sculpture on pure pitch-black void (#05070B), subtle icy cyan rim highlight, centered spatial object ready for WebGL shader displacement",
+      "Authentic studio macro photograph of dark obsidian mineral and real optical glass on pure pitch-black void (#05070B), subtle icy cyan rim highlight, centered object",
   };
 
   return {

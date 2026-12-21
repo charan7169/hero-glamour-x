@@ -80,6 +80,7 @@ Call `tool_limits_lookup` **before** splitting or generating:
 
 ## 7. Hard Rules
 
+- **Real-Product Photorealism**: For real-world products (vehicles, hardware, firearms, watches, electronics), **never** use SVG/canvas drawings or video-game/CGI-style renders. Source real verified photographs (Wikimedia Commons / manufacturer press / Unsplash) first; if generating with AI (`generate_native_ai_asset`), enforce DSLR studio photography cues and reject any game-asset or 3D-render output.
 - **Never** add text overlays to video unless explicitly asked.
 - **Never** remove, crop, or cover watermarks.
 - **Never** subscribe, pay, or start a trial without the owner's explicit approval.
