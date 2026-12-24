@@ -218,15 +218,56 @@
     (e) => {
       if (!entered || infoDrawer.classList.contains("is-open")) return;
       e.preventDefault();
-      if (Math.abs(e.deltaY) < 18) return;
+      if (Math.abs(e.deltaY) < 8) return;
       const now = Date.now();
-      if (now - (window.__khemetLastWheel || 0) < 520) return;
+      if (now - (window.__khemetLastWheel || 0) < 620) return;
       window.__khemetLastWheel = now;
       const dir = e.deltaY > 0 ? 1 : -1;
       setProgress(Math.max(0, Math.min(3, activeChapter + dir)));
     },
     { passive: false }
   );
+
+  // Vertical swipe on touch/mobile switches chambers with sand-tornado reframing,
+  // while horizontal/circular drags shatter the scene into living sand!
+  let touchStartX = null;
+  let touchStartY = null;
+  let touchSwitched = false;
+  window.addEventListener(
+    "touchstart",
+    (e) => {
+      if (e.target.closest("button, a, .info-drawer")) return;
+      touchStartX = e.touches[0]?.clientX ?? null;
+      touchStartY = e.touches[0]?.clientY ?? null;
+      touchSwitched = false;
+    },
+    { passive: true }
+  );
+  window.addEventListener(
+    "touchmove",
+    (e) => {
+      if (!entered || touchStartY === null || touchSwitched || infoDrawer.classList.contains("is-open")) return;
+      const cx = e.touches[0]?.clientX ?? touchStartX;
+      const cy = e.touches[0]?.clientY ?? touchStartY;
+      const dx = cx - touchStartX;
+      const dy = touchStartY - cy;
+      if (Math.abs(dy) > 65 && Math.abs(dy) > Math.abs(dx) * 1.35) {
+        touchSwitched = true;
+        const now = Date.now();
+        if (now - (window.__khemetLastWheel || 0) >= 550) {
+          window.__khemetLastWheel = now;
+          const dir = dy > 0 ? 1 : -1;
+          setProgress(Math.max(0, Math.min(3, activeChapter + dir)));
+        }
+      }
+    },
+    { passive: true }
+  );
+  window.addEventListener("touchend", () => {
+    touchStartX = null;
+    touchStartY = null;
+    touchSwitched = false;
+  });
 
   // Let users drag freely on touch/mouse to shatter the image into sand
   // (Switch chambers with wheel, arrow keys, dots, or Next Chamber button)
