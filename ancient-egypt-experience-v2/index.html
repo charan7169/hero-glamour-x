@@ -1,0 +1,130 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>KHEMET II — Eclipse Edition</title>
+  <meta name="description" content="A continuous, interactive 3D pixelated-sand journey through Ancient Egypt: opening gateways, eclipse pyramids, the living Pharaoh court, and the Nile civilians." />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,400;0,500;0,600;1,400;1,500&family=Cinzel:wght@400;600;700;900&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+
+  <!-- Unified Native WebGL GLSL World Canvas -->
+  <div id="khemet-world" class="world-stage" aria-hidden="true">
+    <canvas id="sand-world-canvas"></canvas>
+    <div class="vignette-overlay"></div>
+  </div>
+
+  <!-- Custom Soft Copper/Gold Cursor Halo -->
+  <div id="cursor-halo" class="cursor-halo" aria-hidden="true"></div>
+
+  <!-- Minimal Perimeter HUD (inspired by Symphony of Vines) -->
+  <header class="perimeter-hud" id="perimeter-hud">
+    <button id="info-btn" class="ring-btn" type="button" aria-label="About and Visual Archives" aria-expanded="false" aria-controls="info-drawer">
+      <svg class="ring-svg" viewBox="0 0 60 60" aria-hidden="true">
+        <circle cx="30" cy="30" r="26" class="ring-outer" />
+        <circle cx="30" cy="30" r="22" class="ring-inner" />
+      </svg>
+      <span class="ring-glyph">i</span>
+    </button>
+
+    <div class="wordmark-center">
+      <span class="wordmark-sub">Eclipse Edition</span>
+      <span class="wordmark-main">KHEMET II</span>
+    </div>
+
+    <button id="sound-btn" class="ring-btn" type="button" aria-label="Toggle ambient sound" aria-pressed="false">
+      <svg class="ring-svg" viewBox="0 0 60 60" aria-hidden="true">
+        <circle cx="30" cy="30" r="26" class="ring-outer" />
+        <circle cx="30" cy="30" r="22" class="ring-inner" />
+      </svg>
+      <span class="eq-bars" aria-hidden="true"><i></i><i></i><i></i><i></i></span>
+    </button>
+  </header>
+
+  <!-- Entry Title & Organic Wavy Gold Loader Overlay -->
+  <section id="entry-overlay" class="entry-overlay" aria-label="Welcome to Khemet">
+    <div class="loader-line-wrap" id="loader-wrap" aria-hidden="true">
+      <svg viewBox="0 0 600 40" class="wavy-loader">
+        <path class="wavy-track" d="M 0 20 Q 75 6, 150 20 T 300 20 T 450 20 T 600 20" />
+        <path class="wavy-progress" id="wavy-progress" d="M 0 20 Q 75 6, 150 20 T 300 20 T 450 20 T 600 20" />
+      </svg>
+    </div>
+
+    <div class="entry-content" id="entry-content">
+      <p class="entry-italic">The Eclipse Edition</p>
+      <h1 class="entry-display">KHEMET II</h1>
+      <p class="entry-desc">An interactive passage through opening obsidian gateways,<br />eclipse pyramids, and the living sands of the Nile.</p>
+      <button id="enter-btn" class="organic-pill-btn" type="button">
+        <span>Enter Experience</span>
+      </button>
+    </div>
+  </section>
+
+  <!-- Centered Floating Chapter Title Card (fades briefly during camera fly-through) -->
+  <div id="chapter-title-overlay" class="chapter-title-overlay" aria-live="polite">
+    <p class="ch-kicker" id="ch-kicker">Chapter One</p>
+    <h2 class="ch-title" id="ch-title">The Seal of Obsidian</h2>
+    <div class="cursor-prompt">
+      <span class="ripple-icon" aria-hidden="true"></span>
+      <span id="ch-prompt">Move your cursor to part the sacred gateway sands.</span>
+    </div>
+  </div>
+
+  <!-- Bottom Floating Unboxed Editorial Narration & Progress -->
+  <footer class="bottom-floating-ui" id="bottom-ui">
+    <p class="floating-caption" id="floating-caption">Before kingdoms had names, the stone remembered.</p>
+
+    <div class="bottom-controls">
+      <button id="skip-chapter-btn" class="text-action-btn" type="button">Next Chamber →</button>
+      <div class="chapter-dots" role="tablist" aria-label="Experience chapters">
+        <button class="ch-dot is-active" data-go="0" role="tab" aria-label="Chapter 1: Gateway"></button>
+        <button class="ch-dot" data-go="1" role="tab" aria-label="Chapter 2: Pyramids"></button>
+        <button class="ch-dot" data-go="2" role="tab" aria-label="Chapter 3: Pharaoh"></button>
+        <button class="ch-dot" data-go="3" role="tab" aria-label="Chapter 4: Civilians"></button>
+      </div>
+      <span class="scroll-hint" id="scroll-hint">Scroll or drag to fly</span>
+    </div>
+
+    <!-- Thin Horizontal Organic Gold Progress Line -->
+    <div class="bottom-progress-track" aria-hidden="true">
+      <div id="bottom-progress-fill" class="bottom-progress-fill"></div>
+    </div>
+  </footer>
+
+  <!-- Subtle Bottom-Right Credit -->
+  <div class="corner-credit" aria-hidden="true">
+    <span>Built with 3D Pixel Sands &amp; Wan2GP Pipeline</span>
+  </div>
+
+  <!-- Translucent Left-Side "About / Archives" Drawer -->
+  <aside id="info-drawer" class="info-drawer" aria-hidden="true">
+    <button id="close-drawer-btn" class="drawer-close" type="button" aria-label="Close drawer">×</button>
+    <p class="drawer-kicker">About the Experience</p>
+    <h2 class="drawer-heading">KHEMET — Threshold of the Eternal</h2>
+    <p class="drawer-body">A continuous, cursor-reactive WebGL-style spatial world crafted around mythic Ancient Egypt—combining deep perspective atmospheric plates, live 3D pixelated sand formations, volumetric amber light rays, and synthesized desert temple acoustics.</p>
+
+    <p class="drawer-kicker" style="margin-top: 2rem;">Controls</p>
+    <ul class="drawer-list">
+      <li><strong>Scroll / Swipe / Arrows</strong> — Fly the camera forward &amp; back through the four chambers.</li>
+      <li><strong>Move / Drag Cursor</strong> — Carve, repel, and swirl the 3D pixelated golden sands.</li>
+      <li><strong>Sound Ring (Top-Right)</strong> — Toggle procedural desert wind &amp; bronze drone audio.</li>
+    </ul>
+
+    <p class="drawer-kicker" style="margin-top: 2rem;">Visual Plates &amp; Mobile Ratio</p>
+    <div class="drawer-thumbs">
+      <button type="button" data-jump-drawer="0"><img src="assets/images/01-opening-gateway-16x9.jpg" alt="Gateway plate" /><span>I · Gateway</span></button>
+      <button type="button" data-jump-drawer="1"><img src="assets/images/02-pyramids-eclipse-16x9.jpg" alt="Eclipse pyramids plate" /><span>II · Eclipse</span></button>
+      <button type="button" data-jump-drawer="2"><img src="assets/images/03-pharaoh-throne-16x9.jpg" alt="Pharaoh court plate" /><span>III · Sovereign</span></button>
+      <button type="button" data-jump-drawer="3"><img src="assets/images/04-civilian-market-16x9.jpg" alt="Nile civilians plate" /><span>IV · Civilians</span></button>
+    </div>
+    <p class="drawer-note">Dedicated <code>9:16</code> portrait plate ready in <code>assets/images/05-sacred-portal-mobile-9x16.jpg</code>. Drop Wan2GP Profile 5 clips into <code>assets/videos/</code> to activate live background video.</p>
+  </aside>
+
+  <script src="world-engine.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>

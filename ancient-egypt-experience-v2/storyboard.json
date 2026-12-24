@@ -1,0 +1,77 @@
+{
+  "project": "KHEMET — Threshold of the Eternal",
+  "theme": "Mythic Ancient Egypt civilians, opening sandstone-obsidian gateways, eclipse pyramids, and the living Pharaoh court — darker, grander, and more tactile than Moon Knight.",
+  "designMode": "cinematic-scroll",
+  "templateStrategy": "Standard Static HTML5/CSS/JS + H.264 +faststart dual-ratio scroll-driven video showcase (plus optional Three.js dust/ember particle layer).",
+  "targetRatios": ["16:9", "9:16"],
+  "strictestClipDurationSec": 5,
+  "wan2gpProfile": 5,
+  "wan2gpColabUrl": "https://9a778ecb58bc73e2d4.gradio.live",
+  "consistencySheet": {
+    "colorPalette": {
+      "obsidian": "#07070A",
+      "basalt": "#121015",
+      "burnishedGold": "#D4A44C",
+      "moltenAmber": "#F2B84B",
+      "lapisBlue": "#1D3C6A",
+      "limestoneSand": "#C9B38C"
+    },
+    "lighting": "Deep chiaroscuro obsidian shadows pierced by molten amber shafts and cool twilight lapis moonlight.",
+    "lens": "ARRI Alexa 65 anamorphic 24mm/35mm/50mm, subtle film grain, practical incense haze and drifting sand particles.",
+    "hardRules": [
+      "NO burned-in text, typography, or logos inside generated images or videos.",
+      "Render ALL titles, hieroglyph captions, and scroll-stop UI in HTML/CSS overlays.",
+      "NO cartoon, anime, plastic CGI, or neon sci-fi HUD visuals."
+    ]
+  },
+  "shots": [
+    {
+      "id": "shot-01",
+      "name": "The Opening Gateway",
+      "keyframe16x9": "assets/images/01-opening-gateway-16x9.jpg",
+      "keyframe9x16": "assets/images/05-sacred-portal-mobile-9x16.jpg",
+      "durationSec": 5,
+      "scrollStopRange": "0% - 24%",
+      "scrollStopTitle": "THE FIRST SEAL BREAKS",
+      "scrollStopSubtitle": "Beneath a silver-gold moon, the basalt pylon parts for the living.",
+      "cameraMove": "Slow, monumental push-in toward the widening molten seam between the colossal sandstone doors.",
+      "wan2gpPrompt": "Slow monumental dolly push-in as colossal ancient Egyptian black obsidian and limestone gateway doors slowly grind open, intense shafts of molten amber light pouring out, swirling desert sand particles and flickering bronze fire braziers, priests standing tiny in awe, dark mythic IMAX film cinematography, no text, no watermark."
+    },
+    {
+      "id": "shot-02",
+      "name": "City of the Eclipse Pyramids",
+      "keyframe16x9": "assets/images/02-pyramids-eclipse-16x9.jpg",
+      "keyframe9x16": "assets/images/05-sacred-portal-mobile-9x16.jpg",
+      "durationSec": 5,
+      "scrollStopRange": "24% - 48%",
+      "scrollStopTitle": "WHEN SUN MEETS SHADOW",
+      "scrollStopSubtitle": "Gold-veined limestone rises above a million oil lamps along the Nile.",
+      "cameraMove": "Sweeping aerial crane glide over the dark Nile canal toward the glowing eclipse pyramids.",
+      "wan2gpPrompt": "Sweeping cinematic drone glide forward over a dark shimmering Nile canal past oil-lamp stone avenues toward the colossal Great Pyramids under a blazing golden-black solar eclipse, subtle glowing gold hieroglyph seams shimmering faintly, drifting incense smoke and windblown desert dust, IMAX 65mm night cinematography, no text."
+    },
+    {
+      "id": "shot-03",
+      "name": "Court of the Living Pharaoh",
+      "keyframe16x9": "assets/images/03-pharaoh-throne-16x9.jpg",
+      "keyframe9x16": "assets/images/05-sacred-portal-mobile-9x16.jpg",
+      "durationSec": 5,
+      "scrollStopRange": "48% - 74%",
+      "scrollStopTitle": "SOVEREIGN OF TWO LANDS",
+      "scrollStopSubtitle": "Forged in basalt, lapis, and memory inside the hypostyle sanctuary.",
+      "cameraMove": "Regal low-angle orbit past towering lotus pillars toward the Pharaoh's sunlit silhouette.",
+      "wan2gpPrompt": "Slow regal low-angle dolly push toward a mythic ancient Egyptian Pharaoh seated on a carved basalt and hammered gold throne, wearing obsidian and lapis nemes headdress, warm volumetric sunbeams cutting through drifting incense smoke and floating golden dust motes, flickering bronze fire bowls, dramatic chiaroscuro rim lighting, ARRI Alexa 65 film look, no text."
+    },
+    {
+      "id": "shot-04",
+      "name": "Voices of the Nile Civilians",
+      "keyframe16x9": "assets/images/04-civilian-market-16x9.jpg",
+      "keyframe9x16": "assets/images/05-sacred-portal-mobile-9x16.jpg",
+      "durationSec": 5,
+      "scrollStopRange": "74% - 100%",
+      "scrollStopTitle": "HEARTBEAT OF KHEMET",
+      "scrollStopSubtitle": "Lantern barges, woven linen, spice smoke, and whispered prayers at dusk.",
+      "cameraMove": "Gentle handheld glide through the warm lantern-lit civilian market plaza toward distant illuminated pylons.",
+      "wan2gpPrompt": "Slow atmospheric tracking shot gliding through a living ancient Egyptian civilian night market beside a reflective canal, linen-clad citizens walking gently past glowing spice stalls and woven awnings, wooden papyrus lantern boats drifting softly, warm amber oil lamps contrasting with deep lapis twilight sky, rising charcoal incense smoke, distant monumental pyramids, 35mm anamorphic cinema look, no text."
+    }
+  ]
+}
