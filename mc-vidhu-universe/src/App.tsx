@@ -309,18 +309,45 @@ export default function App() {
           aria-label="MC VIDHU Hero"
           className="relative min-h-[100svh] flex flex-col justify-between pt-20 lg:pt-8 pb-10 px-5 lg:px-14 overflow-hidden border-b border-[rgba(244,243,238,0.14)]"
         >
-          {/* Authentic MC VIDHU official performance visual (previous full-bleed image restored) */}
+          {/* Authentic MC VIDHU official performance visual — final localized cinema polish */}
           <div className="absolute inset-0 pointer-events-none overflow-hidden">
             <img
               src="/assets/artist/real-stills/yellinda-teaser.jpg"
               alt="MC VIDHU performing with crew in official visual"
-              className="hero-artist-img w-full h-full object-cover object-right opacity-55 contrast-115 saturate-90"
+              className="hero-artist-img w-full h-full object-cover object-right opacity-68 contrast-125 brightness-105 saturate-95"
             />
+            {/* 1. Softly mask top YELLINDA BANDE promo lettering & left/right secondary crowd */}
             <div
               className="absolute inset-0"
               style={{
                 background:
-                  'linear-gradient(90deg, rgba(5,5,6,0.88) 0%, rgba(5,5,6,0.52) 45%, rgba(5,5,6,0.18) 100%), linear-gradient(180deg, rgba(5,5,6,0.58) 0%, rgba(5,5,6,0.22) 45%, rgba(5,5,6,0.88) 100%)',
+                  'linear-gradient(180deg, #050506 0%, #050506 17%, rgba(5,5,6,0.72) 28%, rgba(5,5,6,0.08) 44%, rgba(5,5,6,0.18) 68%, #050506 100%), linear-gradient(90deg, rgba(5,5,6,0.92) 0%, rgba(5,5,6,0.62) 44%, rgba(5,5,6,0.14) 68%, rgba(5,5,6,0.72) 100%)',
+              }}
+            />
+            {/* 2. Controlled depth spotlight focusing cleanly on MC VIDHU & dimming secondary figures */}
+            <div
+              className="absolute inset-0"
+              style={{
+                background:
+                  'radial-gradient(ellipse 28% 44% at 69% 46%, rgba(5,5,6,0) 0%, rgba(5,5,6,0.34) 56%, rgba(5,5,6,0.78) 100%)',
+              }}
+            />
+            {/* 3. Localized key-light boost on MC VIDHU's face/sunglasses/chain */}
+            <div
+              className="absolute inset-0"
+              style={{
+                background:
+                  'radial-gradient(ellipse 17% 28% at 69% 41%, rgba(255,244,230,0.18) 0%, transparent 72%)',
+                mixBlendMode: 'soft-light',
+              }}
+            />
+            {/* 4. Subtle cinematic crimson rim light around MC VIDHU */}
+            <div
+              className="absolute inset-0"
+              style={{
+                background:
+                  'radial-gradient(ellipse 24% 38% at 73% 43%, rgba(217,4,41,0.3) 0%, rgba(160,2,28,0.08) 48%, transparent 72%)',
+                mixBlendMode: 'screen',
               }}
             />
           </div>
