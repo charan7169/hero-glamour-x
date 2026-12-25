@@ -1,0 +1,404 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>MC VIDHU — Official Website (V3 · La Postal Edition)</title>
+    <meta
+      name="description"
+      content="MC VIDHU is MC VIDHU. Official Kannada hip-hop artist experience built with pinned scroll choreography, odometer year rollers, sketch borders, and dynamic polarity."
+    />
+    <meta name="theme-color" content="#050506" />
+    <link rel="icon" type="image/svg+xml" href="./favicon.svg" />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Anton&family=Instrument+Serif:ital@0;1&family=Inter+Tight:wght@400;500;600;700&display=swap"
+      rel="stylesheet"
+    />
+    <link rel="stylesheet" href="./styles.css" />
+  </head>
+  <body>
+    <!-- ================================================================
+         0. PRELOADER / ENTRY GATE (Full-bleed Obsidian + Giant MV Monogram)
+         ================================================================ -->
+    <div class="entry-gate" id="entryGate" role="dialog" aria-label="Enter MC VIDHU">
+      <svg class="entry-monogram-svg" viewBox="0 0 400 220" aria-hidden="true">
+        <text x="50%" y="56%" dominant-baseline="middle" text-anchor="middle" fill="#F4F3EE" font-family="Anton, sans-serif" font-size="215" letter-spacing="-8">MV</text>
+      </svg>
+
+      <div class="entry-portrait-wrap">
+        <img src="./assets/releases/supreme/supreme-youtube-thumb.jpg" alt="MC VIDHU" />
+      </div>
+
+      <button class="entry-skip" id="entrySkip" type="button">SKIP</button>
+
+      <div class="entry-bottom">
+        <div class="entry-pct" id="entryPct">00%</div>
+        <button class="cta-flank entry-enter" id="entryEnter" type="button">
+          <span class="flank-line"></span>
+          <span class="flank-label">ENTER</span>
+          <span class="flank-line"></span>
+        </button>
+      </div>
+    </div>
+
+    <!-- ================================================================
+         FIXED 5-SLOT DYNAMIC POLARITY TOP NAVIGATION
+         ================================================================ -->
+    <header class="site-nav" id="siteNav" data-polarity="light">
+      <div class="nav-group nav-left">
+        <a href="#videos" class="nav-link">VIDEOS</a>
+        <button type="button" class="nav-link" id="openDispatchNav">DISPATCH</button>
+      </div>
+
+      <a href="#hero" class="nav-logo" aria-label="MC VIDHU Home">
+        <span>MV</span>
+      </a>
+
+      <div class="nav-group nav-right">
+        <button type="button" class="nav-link" id="openListenNav">LISTEN</button>
+        <button type="button" class="nav-link" id="menuToggle" aria-expanded="false">MENU</button>
+      </div>
+    </header>
+
+    <!-- ================================================================
+         FULL-SCREEN CRIMSON CURTAIN MENU OVERLAY (clip-path wipe!)
+         ================================================================ -->
+    <div class="curtain-menu" id="curtainMenu" aria-hidden="true">
+      <div class="curtain-inner">
+        <div class="curtain-primary">
+          <a href="#origins" class="curtain-link"><span class="serif-num">1.</span> ORIGINS</a>
+          <a href="#debut" class="curtain-link"><span class="serif-num">2.</span> THE DEBUT</a>
+          <a href="#movement" class="curtain-link"><span class="serif-num">3.</span> THE MOVEMENT</a>
+        </div>
+        <div class="curtain-secondary">
+          <div class="curtain-sub-links">
+            <a href="#discography" class="curtain-sub">DISCOGRAPHY</a>
+            <a href="#videos" class="curtain-sub">VISUALS</a>
+            <a href="#network" class="curtain-sub">COLLABORATORS</a>
+            <button type="button" class="curtain-sub" id="menuListenBtn">LISTEN</button>
+            <button type="button" class="curtain-sub" id="menuDispatchBtn">BOOKINGS</button>
+          </div>
+          <div class="curtain-socials">
+            <a href="https://www.youtube.com/@mcvidhu" target="_blank" rel="noreferrer">YOUTUBE ↗</a>
+            <a href="https://www.instagram.com/mcvidhu.music" target="_blank" rel="noreferrer">INSTAGRAM ↗</a>
+            <a href="https://music.apple.com/us/artist/mc-vidhu/1825590927" target="_blank" rel="noreferrer">APPLE MUSIC ↗</a>
+            <a href="#contact" id="menuWhatsapp">WHATSAPP ↗</a>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ================================================================
+         MAIN SCROLLYTELLING CANVAS
+         ================================================================ -->
+    <main id="pageMain">
+      <!-- 0. PINNED HERO (Obsidian #050506 -> shrinks inside red frame as Bone torn mask rises!) -->
+      <section class="hero-wrap" id="hero" data-nav-polarity="light">
+        <div class="hero-pin-stage" id="heroPinStage">
+          <div class="hero-inner-frame">
+            <div class="hero-top-date serif-italic">Kannada Hip-Hop · 2026</div>
+            <h1 class="hero-display">MC VIDHU</h1>
+
+            <div class="hero-art-anchor">
+              <img
+                src="./assets/artist/performances/hero-stage-silhouette.jpg"
+                alt="MC VIDHU stage silhouette holding microphone"
+                class="hero-cutout"
+              />
+              <button type="button" class="cta-flank hero-listen-cta" id="heroListenBtn">
+                <span class="flank-line"></span>
+                <span class="flank-label">LISTEN</span>
+                <span class="flank-line"></span>
+              </button>
+            </div>
+          </div>
+        </div>
+
+        <!-- Jagged Torn-Paper Bone Mask rising from bottom -->
+        <div class="torn-edge torn-bone-up" aria-hidden="true"></div>
+      </section>
+
+      <!-- 1. FLANKING PORTRAIT SPREAD (Bone White #F4F3EE — MC / Portrait / VIDHU parts on scroll!) -->
+      <section class="portrait-wrap" id="portrait" data-nav-polarity="dark">
+        <div class="portrait-pin-stage">
+          <div class="portrait-flank-row">
+            <span class="flank-word flank-left" id="flankLeft">MC</span>
+            <div class="portrait-frame-double">
+              <img src="./assets/releases/soup/soup-youtube-thumb.jpg" alt="MC VIDHU portrait" />
+            </div>
+            <span class="flank-word flank-right" id="flankRight">VIDHU</span>
+          </div>
+
+          <div class="era-index-list">
+            <a href="#origins"><span class="serif-italic">1.</span> ORIGINS <span>2017—2020</span></a>
+            <a href="#debut"><span class="serif-italic">2.</span> THE DEBUT <span>2026</span></a>
+            <a href="#movement"><span class="serif-italic">3.</span> THE MOVEMENT <span>TODAY</span></a>
+          </div>
+
+          <p class="portrait-lead split-lines">
+            <strong>MC VIDHU IS MC VIDHU.</strong> Built on pen game, lyricism, wordplay, experimentation, and versatility—pushing Kannada hip-hop into a wider arena without waiting for validation.
+          </p>
+          <div class="center-marker serif-italic">· THE HISTORY ·</div>
+        </div>
+      </section>
+
+      <!-- 2. TWO-COLUMN ODOMETER YEAR-ROLLER TIMELINE (Bone White #F4F3EE — 1. Origins) -->
+      <section class="tl-wrap" id="origins" data-nav-polarity="dark">
+        <div class="tl-grid">
+          <div class="tl-left">
+            <div class="odometer" id="odometer1" aria-label="Year">
+              <div class="odo-slot"><div class="odo-roller"><span>0</span><span>1</span><span>2</span><span>3</span><span>4</span><span>5</span><span>6</span><span>7</span><span>8</span><span>9</span></div></div>
+              <div class="odo-slot"><div class="odo-roller"><span>0</span><span>1</span><span>2</span><span>3</span><span>4</span><span>5</span><span>6</span><span>7</span><span>8</span><span>9</span></div></div>
+              <div class="odo-slot"><div class="odo-roller"><span>0</span><span>1</span><span>2</span><span>3</span><span>4</span><span>5</span><span>6</span><span>7</span><span>8</span><span>9</span></div></div>
+              <div class="odo-slot"><div class="odo-roller"><span>0</span><span>1</span><span>2</span><span>3</span><span>4</span><span>5</span><span>6</span><span>7</span><span>8</span><span>9</span></div></div>
+            </div>
+            <div class="tl-tag serif-italic">1. Origins</div>
+          </div>
+
+          <div class="tl-hairline" aria-hidden="true"></div>
+
+          <div class="tl-right">
+            <article class="tl-entry" data-odo="2017">
+              <div class="sketch-frame sketch-crimson parallax-img">
+                <img src="./assets/story/2017-notebook.jpg" alt="2017 first bars on paper" loading="lazy" />
+              </div>
+              <p class="tl-copy">
+                Started writing in <em>2017</em>, initially inspired by international music. No artist influenced the pen game—the voice developed independently from day one.
+              </p>
+            </article>
+
+            <article class="tl-entry" data-odo="2019">
+              <div class="sketch-frame sketch-crimson parallax-img">
+                <img src="./assets/story/2019-bedroom-studio.jpg" alt="2019–2020 bedroom studio recordings" loading="lazy" />
+              </div>
+              <p class="tl-copy">
+                Began recording at home with basic equipment around <em>2019–2020</em>. Shaping the craft behind closed doors before the world heard a single track.
+              </p>
+            </article>
+
+            <article class="tl-entry" data-odo="2024">
+              <div class="sketch-frame sketch-crimson parallax-img">
+                <img src="./assets/artist/real-stills/yellinda-teaser.jpg" alt="Pre-debut Reels & crews" loading="lazy" />
+              </div>
+              <p class="tl-copy">
+                Shared rap performances through Reels before the official debut, pushing past self-doubt and realizing: <em>“I’m my first audience. What I feel is what I feel.”</em>
+              </p>
+            </article>
+          </div>
+        </div>
+      </section>
+
+      <!-- 3. FULL-BLEED MONUMENTAL POSTER (Obsidian #050506 — 2026 / SU PRE ME) -->
+      <section class="poster-wrap" id="debut" data-nav-polarity="light">
+        <div class="poster-grid">
+          <span class="poster-num left-num">20</span>
+          <div class="poster-center">
+            <span class="poster-word">SU</span>
+            <span class="poster-word crimson">PRE</span>
+            <span class="poster-word">ME</span>
+          </div>
+          <span class="poster-num right-num">26</span>
+        </div>
+        <p class="poster-caption">
+          Released <em>SUPREME</em> on YouTube in 2026 as the official debut into the Kannada hip-hop scene under VA Records.
+        </p>
+      </section>
+
+      <!-- Torn-Paper Crimson Ridge -->
+      <div class="torn-edge torn-crimson-up" aria-hidden="true"></div>
+
+      <!-- 4. CRIMSON BREAKOUT — THE RISE (Crimson #D90429) -->
+      <section class="rise-wrap" data-nav-polarity="light">
+        <div class="rise-inner">
+          <div class="rise-year">2026</div>
+          <div class="rise-split">
+            <div class="rise-the">THE</div>
+            <div class="rise-rise">RISE</div>
+          </div>
+
+          <div class="rise-photos">
+            <div class="sketch-frame sketch-bone parallax-img">
+              <img src="./assets/artist/real-stills/supreme-frame-1.jpg" alt="SUPREME performance frame" loading="lazy" />
+            </div>
+            <div class="sketch-frame sketch-bone parallax-img">
+              <img src="./assets/artist/real-stills/soup-teaser-4k.jpg" alt="SOUP 4K teaser frame" loading="lazy" />
+            </div>
+          </div>
+
+          <div class="rise-statement">
+            <span class="serif-italic">by MC VIDHU &amp; VA Records</span>
+            <p>
+              Core strengths: Pen game, lyricism, wordplay, experimentation, and versatility. Inspired to move from consuming music to creating it.
+            </p>
+          </div>
+        </div>
+      </section>
+
+      <!-- 5. FULL-BLEED PARALLAX PHOTO INTERLUDE -->
+      <section class="fb-parallax" aria-label="Performance Interlude">
+        <img
+          src="./assets/releases/yellinda-bande/yellinda-bande-youtube-thumb.jpg"
+          alt="YELLINDA BANDE monochrome visual"
+          class="fb-parallax-img"
+          loading="lazy"
+        />
+      </section>
+
+      <!-- 6. BONE-WHITE DISCOGRAPHY SPREAD (All 6 Real Official Covers) -->
+      <section class="disco-wrap" id="discography" data-nav-polarity="dark">
+        <div class="disco-head">
+          <div class="serif-italic dark-serif">Official Catalogue · 06 Releases</div>
+          <h2 class="disco-title">DISCO<span class="crimson">GRAPHY</span></h2>
+        </div>
+
+        <div class="disco-grid" id="discoGrid"></div>
+      </section>
+
+      <!-- Torn-Paper Black Ridge -->
+      <div class="torn-edge torn-black-up" aria-hidden="true"></div>
+
+      <!-- 7. MONUMENTAL KINETIC STATEMENT (Obsidian #050506 — Visual Transmissions) -->
+      <section class="statement-wrap" id="videos" data-nav-polarity="light">
+        <div class="statement-top">
+          <h2 class="monument-text">
+            OFFICIAL<br />
+            VIDEOS <span class="serif-italic">on</span> <span class="crimson">YOUTUBE</span>
+          </h2>
+        </div>
+
+        <div class="videos-strip" id="videosStrip"></div>
+      </section>
+
+      <!-- Torn-Paper Bone Ridge -->
+      <div class="torn-edge torn-bone-up" aria-hidden="true"></div>
+
+      <!-- 8. EDITORIAL CUTOUT / COLLABORATORS (Bone White #F4F3EE) -->
+      <section class="movement-wrap" id="movement" data-nav-polarity="dark">
+        <div class="movement-head" id="network">
+          <span class="serif-italic dark-serif">(Verified Credits)</span>
+          <h2 class="movement-title">THE <span class="crimson">NETWORK</span></h2>
+        </div>
+
+        <div class="network-grid" id="networkGrid"></div>
+
+        <div class="vision-banner">
+          <div class="vision-left">
+            <span class="serif-italic dark-serif">(Personal Benchmark)</span>
+            <h3>FRONT ROW <span class="crimson">VISION</span></h3>
+            <p>
+              “Performing at a major show with parents seated in the front row, hearing people tell them their son is a GOAT.”
+            </p>
+          </div>
+          <div class="sketch-frame sketch-crimson vision-photo parallax-img">
+            <img src="./assets/story/horizon-front-row.jpg" alt="Front row concert arena vision" loading="lazy" />
+          </div>
+        </div>
+      </section>
+
+      <!-- Torn-Paper Crimson Ridge -->
+      <div class="torn-edge torn-crimson-up" aria-hidden="true"></div>
+
+      <!-- 9. BOOKENDED CLOSING MANIFESTO + FOOTER (Crimson -> Obsidian #050506) -->
+      <section class="next-era-wrap" id="contact" data-nav-polarity="light">
+        <div class="next-era-stagger">
+          <span class="ne-left">THE</span>
+          <span class="ne-right">NEXT</span>
+          <span class="ne-center">ERA</span>
+        </div>
+
+        <div class="dispatch-box">
+          <div class="dispatch-info">
+            <p>
+              Book MC VIDHU, request features, production, business, or press/media. Minimal clean links—zero merch store, zero lyrics dump, zero live social embeds.
+            </p>
+            <div class="dispatch-meta-links">
+              <a href="mailto:management@mcvidhu.com">MANAGEMENT@MCVIDHU.COM ↗</a>
+              <a href="#contact" id="whatsappFooterBtn">WHATSAPP FAN UPDATES (LINK PENDING) ↗</a>
+            </div>
+          </div>
+          <form class="dispatch-form" id="dispatchForm">
+            <div class="cat-pills" id="catPills">
+              <button type="button" class="pill active">Bookings</button>
+              <button type="button" class="pill">Collaborations</button>
+              <button type="button" class="pill">Production</button>
+              <button type="button" class="pill">Business</button>
+              <button type="button" class="pill">Press</button>
+            </div>
+            <input type="text" placeholder="Name / Organization" required />
+            <input type="email" placeholder="Email Address" required />
+            <textarea rows="3" placeholder="Message..." required></textarea>
+            <button type="submit" class="cta-flank cta-dark">
+              <span class="flank-line"></span>
+              <span class="flank-label">SEND DISPATCH</span>
+              <span class="flank-line"></span>
+            </button>
+            <span class="form-msg" id="formMsg"></span>
+          </form>
+        </div>
+
+        <!-- Bookended Footer matching Hero Motif -->
+        <footer class="bookend-footer">
+          <div class="footer-mono">MV</div>
+          <p class="footer-prompt serif-italic">Be the first to hear about new music, drops and dates.</p>
+          <button type="button" class="cta-flank" id="footerListenBtn">
+            <span class="flank-line"></span>
+            <span class="flank-label">LISTEN</span>
+            <span class="flank-line"></span>
+          </button>
+
+          <div class="footer-socials">
+            <a href="https://www.youtube.com/@mcvidhu" target="_blank" rel="noreferrer">YouTube</a>
+            <a href="https://www.instagram.com/mcvidhu.music" target="_blank" rel="noreferrer">Instagram</a>
+            <a href="https://music.apple.com/us/artist/mc-vidhu/1825590927" target="_blank" rel="noreferrer">Apple Music</a>
+            <a href="mailto:management@mcvidhu.com">Email</a>
+          </div>
+
+          <div class="footer-bottom">
+            <span class="footer-wordmark">M C &nbsp; V I D H U</span>
+            <span class="footer-copy">© 2026 MC VIDHU · MCVIDHU.COM · V3 DEMO</span>
+          </div>
+        </footer>
+      </section>
+    </main>
+
+    <!-- LISTEN MODAL (daddyyankee.com stacked platform card sheet) -->
+    <dialog class="sheet-modal" id="listenModal">
+      <div class="sheet-head">
+        <span>LISTEN · MC VIDHU</span>
+        <button type="button" id="closeListenModal" aria-label="Close">×</button>
+      </div>
+      <div class="sheet-list" id="listenList"></div>
+    </dialog>
+
+    <!-- VIDEO LIGHTBOX MODAL (auto-pauses background audio!) -->
+    <dialog class="video-lightbox" id="videoLightbox">
+      <div class="sheet-head light-head">
+        <span id="lightboxTitle">OFFICIAL VIDEO</span>
+        <button type="button" id="closeLightbox" aria-label="Close">×</button>
+      </div>
+      <div class="lightbox-stage" id="lightboxStage"></div>
+    </dialog>
+
+    <!-- FLOATING BOTTOM-RIGHT MINI-PLAYER / SOUND CONTROL ONLY (No autoplay!) -->
+    <div class="sound-pill" id="soundPill">
+      <button type="button" class="sound-toggle" id="mpPlayBtn" aria-label="Play or pause highlight audio">
+        <span class="eq-bars" id="eqBars"><i></i><i></i><i></i></span>
+      </button>
+      <div class="sound-meta">
+        <span id="mpCueLabel">STANDBY</span>
+        <strong id="mpTrackName">SUPREME</strong>
+      </div>
+      <button type="button" class="sound-next" id="mpNextBtn" aria-label="Next track">›</button>
+    </div>
+
+    <div id="audioSink" class="audio-sink" aria-hidden="true"></div>
+
+    <!-- Lenis + GSAP + ScrollTrigger -->
+    <script src="https://unpkg.com/lenis@1.1.18/dist/lenis.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/gsap/3.12.5/gsap.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/gsap/3.12.5/ScrollTrigger.min.js"></script>
+    <script src="./app.js"></script>
+  </body>
+</html>
