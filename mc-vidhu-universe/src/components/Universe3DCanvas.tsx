@@ -590,9 +590,12 @@ export const Universe3DCanvas: React.FC<Universe3DCanvasProps> = ({
       wNodes += (((sec === 'collaborations') ? 1 : 0) - wNodes) * k;
       wRadar += ((isContact ? 1 : 0) - wRadar) * k;
 
-      // Hard-hide inactive groups quickly so adjacent scenes NEVER overlap or collide
+      // 1. HERO / CONTACT: Stationary Chrome MV Monogram — smoothly sits LOWER on Hero so it NEVER covers MC VIDHU's face, then glides smoothly back to center on scroll!
       heroGroup.visible = wHero > 0.08 && (isHero || isContact);
-      const zoom = isHero ? 1 + Math.min(0.28, window.scrollY / 2400) : 0.88;
+      const heroScrollT = Math.min(1, Math.max(0, window.scrollY / 420));
+      const targetHeroY = isHero ? -1.65 * (1 - heroScrollT) : 0;
+      heroGroup.position.y += (targetHeroY - heroGroup.position.y) * k;
+      const zoom = isHero ? 0.92 + Math.min(0.32, window.scrollY / 2200) : 0.88;
       heroGroup.scale.setScalar(Math.max(0.01, wHero * zoom));
       mvLogo.rotation.set(ptr.y * 0.05, ptr.x * 0.07, 0);
       shards.forEach((s) => {
