@@ -370,31 +370,29 @@ export default function App() {
             </div>
           </div>
 
-          {/* Center Split Composition: LEFT-ALIGNED MC / VIDHU  |  RIGHT-SIDE MC VIDHU FACE ONLY */}
-          <div className="hero-wordmark-drift relative z-10 my-auto py-8 lg:py-6 grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-6 items-center">
-            {/* LEFT: Cleanly aligned stacked MC / VIDHU headline (zero conflict with face!) */}
-            <div className="lg:col-span-7 text-left">
-              <p className="font-mono-meta text-[11px] sm:text-xs text-[#D90429] mb-3 tracking-[0.22em]">
-                OFFICIAL ARTIST UNIVERSE · {ARTIST_IDENTITY.label}
-              </p>
-              <h1
-                className="font-display text-[#F4F3EE] select-none flex flex-col items-start"
-                style={{
-                  fontSize: 'clamp(3.8rem, 11.2vw, 9.6rem)',
-                  lineHeight: 0.86,
-                  letterSpacing: '-0.025em',
-                  textShadow: '0 24px 80px rgba(0,0,0,0.9)',
-                }}
-              >
-                <span className="text-[#F4F3EE]">MC</span>
-                <span className="text-[#D90429]">VIDHU</span>
-              </h1>
+          {/* Center Composition: Left-aligned MC / VIDHU sliding in cleanly from left */}
+          <div className="hero-wordmark-drift relative z-10 my-auto py-8 lg:py-6 text-left max-w-2xl">
+            <p className="hero-slide-left-1 font-mono-meta text-[11px] sm:text-xs text-[#D90429] mb-3 tracking-[0.22em]">
+              KANNADA HIP-HOP · YOUTH, BROTHERHOOD &amp; FAMILY
+            </p>
+            <h1
+              className="font-display text-[#F4F3EE] select-none flex flex-col items-start"
+              style={{
+                fontSize: 'clamp(3.8rem, 11.2vw, 9.6rem)',
+                lineHeight: 0.86,
+                letterSpacing: '-0.025em',
+                textShadow: '0 24px 80px rgba(0,0,0,0.9)',
+              }}
+            >
+              <span className="hero-slide-left-1 text-[#F4F3EE]">MC</span>
+              <span className="hero-slide-left-2 text-[#D90429]">VIDHU</span>
+            </h1>
 
-              <p className="mt-6 text-base sm:text-lg text-[#F4F3EE]/90 max-w-xl leading-relaxed font-light">
-                {ARTIST_IDENTITY.mantra} A dark, cinematic digital home for pen game, lyricism, experimentation, and the movement pushing Kannada hip-hop forward.
-              </p>
+            <p className="hero-slide-left-3 mt-5 text-base sm:text-lg text-[#F4F3EE]/92 max-w-lg leading-relaxed font-light">
+              Friendly, grounded, and fearless on the mic—real pen game built for the youth, true brotherhood, and the family cheering from the front row.
+            </p>
 
-              <div className="mt-7 flex flex-wrap gap-3">
+            <div className="hero-slide-left-3 mt-7 flex flex-wrap gap-3">
                 <button
                   type="button"
                   onClick={() => handlePlayVinyl(featured)}
@@ -414,10 +412,6 @@ export default function App() {
                 </button>
               </div>
             </div>
-
-            {/* RIGHT column left open so the background MC VIDHU image breathes cleanly */}
-            <div className="hidden lg:block lg:col-span-5" aria-hidden="true" />
-          </div>
 
           {/* Bottom Hero Footer */}
           <div className="relative z-10 flex items-center justify-between gap-4 border-t border-[rgba(244,243,238,0.16)] pt-5 sm:pr-[410px]">
@@ -527,7 +521,7 @@ export default function App() {
                   {featured.title}
                 </h2>
                 <p className="text-sm sm:text-base text-[#A1A1A8] leading-relaxed">
-                  {featured.notes} Official music video published on MC VIDHU’s YouTube channel under {featured.label}.
+                  {featured.notes}
                 </p>
 
                 <div className="flex flex-wrap gap-3 pt-2">

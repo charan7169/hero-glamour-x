@@ -339,6 +339,33 @@ body {
   scrollbar-width: none;
 }
 
+/* Hero Left Slide-In Entrance Animation for MC / VIDHU */
+@keyframes heroSlideFromLeft {
+  0% {
+    opacity: 0;
+    transform: translate3d(-72px, 0, 0);
+  }
+  100% {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+.hero-slide-left-1 {
+  animation: heroSlideFromLeft 0.78s var(--ease-cinema) 0.08s both;
+  will-change: transform, opacity;
+}
+
+.hero-slide-left-2 {
+  animation: heroSlideFromLeft 0.88s var(--ease-cinema) 0.22s both;
+  will-change: transform, opacity;
+}
+
+.hero-slide-left-3 {
+  animation: heroSlideFromLeft 0.9s var(--ease-cinema) 0.34s both;
+  will-change: transform, opacity;
+}
+
 /* Comfortable laptop/desktop readability scale — bold fullscreen presence */
 @media (min-width: 1024px) {
   html {

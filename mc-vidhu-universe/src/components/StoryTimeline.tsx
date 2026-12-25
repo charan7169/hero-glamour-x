@@ -248,8 +248,8 @@ export const StoryTimeline: React.FC<StoryTimelineProps> = ({ onSelectRelease, o
             ))}
           </div>
 
-          <p className="font-mono-meta text-[10px] text-[#6E6E75] mt-6">
-            More milestones and archival releases coming soon.
+          <p className="font-mono-meta text-[10px] text-[#A1A1A8] mt-6">
+            From handwritten notebooks to front-row dreams—built for every listener who backs real writing and independent music.
           </p>
 
           {/* Real Authentic Performance Stills & Official Teaser Archive from @mcvidhu */}
@@ -326,7 +326,7 @@ export const StoryTimeline: React.FC<StoryTimelineProps> = ({ onSelectRelease, o
               </h2>
             </div>
             <p className="text-sm text-[#A1A1A8] max-w-sm">
-              Click any collaborator card to open their interactive WebGL spotlight with verified releases.
+              The label, filmmakers, producers, and artists standing beside MC VIDHU in the studio and on screen.
             </p>
           </div>
 
