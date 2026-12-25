@@ -36,7 +36,7 @@ services:
         name: Cache-Control
         value: public, max-age=300
   - type: web
-    name: mc-vidhu-universe
+    name: mc-vidhu-v1
     runtime: static
     buildCommand: cd mc-vidhu-universe && npm install && npm run build
     staticPublishPath: ./mc-vidhu-universe/dist
