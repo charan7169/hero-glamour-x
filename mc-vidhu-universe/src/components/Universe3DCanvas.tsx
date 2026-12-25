@@ -228,8 +228,30 @@ export const Universe3DCanvas: React.FC<Universe3DCanvasProps> = ({
     const envMap = createStudioEnvMap(renderer);
     scene.environment = envMap;
 
-    const camera = new THREE.PerspectiveCamera(45, window.innerWidth / window.innerHeight, 0.1, 100);
-    camera.position.set(0, 0, 8.4);
+    const camera = new THREE.PerspectiveCamera(45, window.innerWidth / window.innerHeight, 0.1, 140);
+
+    // Responsive camera Z distance so portrait mobile fits 100% of every 3D scene horizontally (ZERO side clipping!)
+    const applyResponsiveCamera = () => {
+      const w = window.innerWidth;
+      const h = Math.max(window.innerHeight, 1);
+      const aspect = w / h;
+      camera.aspect = aspect;
+      if (aspect < 0.75) {
+        // Mobile portrait: widen effective horizontal framing smoothly
+        camera.fov = 52;
+        camera.position.set(0, 0, Math.min(18.5, 9.2 / Math.max(aspect * 1.05, 0.48)));
+      } else if (aspect < 1.15) {
+        // Tablet portrait/square
+        camera.fov = 48;
+        camera.position.set(0, 0, 11.5);
+      } else {
+        // Laptop / desktop — exact layout preserved
+        camera.fov = 45;
+        camera.position.set(0, 0, 8.4);
+      }
+      camera.updateProjectionMatrix();
+    };
+    applyResponsiveCamera();
 
     scene.add(new THREE.AmbientLight(0x1a1a22, 0.9));
     const keyLight = new THREE.DirectionalLight(0xf4f3ee, 2.4);
@@ -280,6 +302,7 @@ export const Universe3DCanvas: React.FC<Universe3DCanvasProps> = ({
     const heroGroup = new THREE.Group();
     const mvLogo = buildChromeMonogram(chromeMat, accentMat);
     mvLogo.position.set(isMobile ? 0 : 1.1, 0.1, 0);
+    if (isMobile) mvLogo.scale.setScalar(0.88);
     heroGroup.add(mvLogo);
 
     const shardGeo = new THREE.OctahedronGeometry(0.14, 0);
@@ -393,11 +416,11 @@ export const Universe3DCanvas: React.FC<Universe3DCanvasProps> = ({
     // ------------------------------------------------------------
     const waveGroup = new THREE.Group();
     const barCount = isMobile ? 16 : 30;
-    const barGeo = new THREE.BoxGeometry(0.22, 1, 0.22);
+    const barGeo = new THREE.BoxGeometry(isMobile ? 0.2 : 0.22, 1, 0.22);
     const bars: THREE.Mesh[] = [];
     for (let i = 0; i < barCount; i++) {
       const b = new THREE.Mesh(barGeo, i % 3 === 0 ? accentMat : chromeMat);
-      b.position.set((i - (barCount - 1) / 2) * 0.44, 0, -1.5);
+      b.position.set((i - (barCount - 1) / 2) * (isMobile ? 0.34 : 0.44), 0, -1.5);
       waveGroup.add(b);
       bars.push(b);
     }
@@ -407,14 +430,23 @@ export const Universe3DCanvas: React.FC<Universe3DCanvasProps> = ({
     // 6. COLLABORATIONS: 3D Connected Node Constellation
     // ------------------------------------------------------------
     const nodeGroup = new THREE.Group();
-    const pts = [
-      new THREE.Vector3(-4.0, 1.5, -1.2),
-      new THREE.Vector3(-1.8, -1.3, -0.8),
-      new THREE.Vector3(0.0, 0.15, -0.4),
-      new THREE.Vector3(2.3, 1.55, -1.0),
-      new THREE.Vector3(4.0, -0.9, -1.3),
-      new THREE.Vector3(0.5, -1.85, -0.9),
-    ];
+    const pts = isMobile
+      ? [
+          new THREE.Vector3(-2.6, 2.1, -1.2),
+          new THREE.Vector3(-1.5, -1.4, -0.8),
+          new THREE.Vector3(0.0, 0.2, -0.4),
+          new THREE.Vector3(1.8, 1.9, -1.0),
+          new THREE.Vector3(2.7, -1.0, -1.3),
+          new THREE.Vector3(0.4, -2.2, -0.9),
+        ]
+      : [
+          new THREE.Vector3(-4.0, 1.5, -1.2),
+          new THREE.Vector3(-1.8, -1.3, -0.8),
+          new THREE.Vector3(0.0, 0.15, -0.4),
+          new THREE.Vector3(2.3, 1.55, -1.0),
+          new THREE.Vector3(4.0, -0.9, -1.3),
+          new THREE.Vector3(0.5, -1.85, -0.9),
+        ];
     const nGeo = new THREE.SphereGeometry(0.22, 20, 20);
     const nodes: THREE.Mesh[] = [];
     pts.forEach((p, i) => {
@@ -491,8 +523,7 @@ export const Universe3DCanvas: React.FC<Universe3DCanvasProps> = ({
     };
     const onResize = () => {
       if (!renderer) return;
-      camera.aspect = window.innerWidth / window.innerHeight;
-      camera.updateProjectionMatrix();
+      applyResponsiveCamera();
       renderer.setSize(window.innerWidth, window.innerHeight);
     };
 

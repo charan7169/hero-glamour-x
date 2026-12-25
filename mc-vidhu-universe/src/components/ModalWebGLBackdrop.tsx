@@ -38,8 +38,14 @@ export const ModalWebGLBackdrop: React.FC<ModalWebGLBackdropProps> = ({
     host.appendChild(renderer.domElement);
 
     const scene = new THREE.Scene();
-    const camera = new THREE.PerspectiveCamera(48, window.innerWidth / window.innerHeight, 0.1, 60);
-    camera.position.set(0, 0, 8.5);
+    const camera = new THREE.PerspectiveCamera(48, window.innerWidth / window.innerHeight, 0.1, 80);
+    const fitCam = () => {
+      const a = window.innerWidth / Math.max(window.innerHeight, 1);
+      camera.aspect = a;
+      camera.position.set(0, 0, a < 0.75 ? Math.min(18, 9 / Math.max(a * 1.05, 0.48)) : 8.5);
+      camera.updateProjectionMatrix();
+    };
+    fitCam();
 
     const accent = new THREE.Color(accentColor);
     const bone = new THREE.Color(0xf4f3ee);
@@ -142,8 +148,7 @@ export const ModalWebGLBackdrop: React.FC<ModalWebGLBackdropProps> = ({
 
     const onResize = () => {
       if (!renderer) return;
-      camera.aspect = window.innerWidth / window.innerHeight;
-      camera.updateProjectionMatrix();
+      fitCam();
       renderer.setSize(window.innerWidth, window.innerHeight);
     };
     window.addEventListener('resize', onResize, { passive: true });
