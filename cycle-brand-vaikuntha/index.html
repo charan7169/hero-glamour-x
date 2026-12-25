@@ -1,0 +1,313 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Cycle Brand — Vaikuntha Dwara Darshanam &amp; Sacred Pooja Collection</title>
+  <meta name="description" content="A scroll-driven cinematic journey from the morning prayer of devotees through the seven doors of Vaikuntha Dwara Darshanam to Cycle Brand pure agarbatti, dhoopa, karpoor, and pooja samagri." />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&family=Inter:wght@300;400;500;600&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="styles.css?v=2" />
+</head>
+<body>
+
+  <!-- Persistent Minimalist Navigation Header (z-index >= 85) -->
+  <header class="site-header" id="site-header">
+    <a href="#top" class="brand-lockup" aria-label="Cycle Brand Vaikuntha Home">
+      <svg class="brand-wheel" viewBox="0 0 36 36" width="28" height="28" aria-hidden="true">
+        <circle cx="18" cy="18" r="15.5" fill="none" stroke="currentColor" stroke-width="1.25" />
+        <circle cx="18" cy="18" r="3" fill="currentColor" />
+        <path d="M18 2.5v31M2.5 18h31M7 7l22 22M29 7L7 29" stroke="currentColor" stroke-width="0.9" opacity="0.7" />
+        <circle cx="18" cy="18" r="9.5" fill="none" stroke="currentColor" stroke-width="0.75" opacity="0.45" />
+      </svg>
+      <span class="brand-text">
+        <span class="brand-title">CYCLE BRAND</span>
+        <span class="brand-sub">VAIKUNTHA · ARCHIVE</span>
+      </span>
+    </a>
+
+    <nav class="header-nav" aria-label="Primary navigation">
+      <a href="#top" class="nav-link" data-jump-chapter="0">Prayer</a>
+      <a href="#top" class="nav-link" data-jump-chapter="2">Seven Doors</a>
+      <a href="#top" class="nav-link" data-jump-chapter="3">Darshanam</a>
+      <a href="#collection" class="nav-link">Pooja Collection</a>
+      <a href="#builder" class="nav-link">Thali Builder</a>
+    </nav>
+
+    <div class="header-actions">
+      <button type="button" id="archive-toggle" class="pill-btn" aria-expanded="false" aria-controls="cosmos-archive">
+        <span class="dot-grid-icon" aria-hidden="true"></span>
+        <span>Archive</span>
+      </button>
+      <button type="button" id="audio-toggle" class="pill-btn icon-btn" aria-pressed="false" aria-label="Toggle sacred ambient audio">
+        <span class="eq-bars" aria-hidden="true"><i></i><i></i><i></i></span>
+      </button>
+      <button type="button" id="thali-open-btn" class="pill-btn thali-pill" aria-label="Open Pooja Thali">
+        <span>Thali</span>
+        <span class="thali-count" id="header-thali-count">0</span>
+      </button>
+      <button type="button" id="mobile-menu-btn" class="pill-btn icon-btn mobile-only" aria-expanded="false" aria-controls="mobile-drawer" aria-label="Open navigation menu">
+        <span class="hamburger-icon" aria-hidden="true"><i></i><i></i></span>
+      </button>
+    </div>
+  </header>
+
+  <!-- Mobile Navigation Drawer -->
+  <aside id="mobile-drawer" class="mobile-drawer" aria-label="Mobile navigation" hidden>
+    <nav class="mobile-nav">
+      <button type="button" class="mobile-nav-link" data-jump-chapter="0">01 · The Morning Prayer</button>
+      <button type="button" class="mobile-nav-link" data-jump-chapter="2">03 · Seven Doors of Vaikuntham</button>
+      <button type="button" class="mobile-nav-link" data-jump-chapter="3">04 · Vaikuntha Vara Darshanam</button>
+      <button type="button" class="mobile-nav-link" data-jump-chapter="5">06 · Pure Agarbatti</button>
+      <button type="button" class="mobile-nav-link" data-jump-chapter="6">07 · Sacred Dhoopa</button>
+      <button type="button" class="mobile-nav-link" data-jump-chapter="7">08 · Karpoor Flame</button>
+      <a href="#collection" class="mobile-nav-link">Pooja Collection</a>
+      <a href="#builder" class="mobile-nav-link">Thali Builder</a>
+    </nav>
+  </aside>
+
+  <!-- Cosmos.so-Inspired Spatial Archive Overlay -->
+  <section id="cosmos-archive" class="cosmos-archive" aria-label="Cosmos visual frame archive" hidden>
+    <div class="archive-inner">
+      <div class="archive-head">
+        <div>
+          <p class="mono-kicker">CURATED SEQUENCE · 09 PLATES</p>
+          <h2 class="archive-title">Frames of <em>Devotion</em> &amp; Fragrance</h2>
+        </div>
+        <button type="button" id="archive-close" class="pill-btn">Close Archive</button>
+      </div>
+      <div class="archive-grid" id="archive-grid">
+        <!-- Populated from CHAPTERS single source of truth -->
+      </div>
+    </div>
+  </section>
+
+  <!-- =========================================================
+       CINEMATIC SCROLL STAGE (Frame-Injection-Per-Scroll)
+       ========================================================= -->
+  <main id="top">
+    <section id="scroll-stage" class="scroll-stage" aria-label="Interactive scroll-driven Vaikuntha Darshanam journey">
+      <div class="sticky-viewport" id="sticky-viewport">
+
+        <!-- Unified WebGL GLSL Canvas (incense morph, bloom, smoke drag, frame scrub) -->
+        <canvas id="gl-canvas" aria-hidden="true"></canvas>
+
+        <!-- Low-GPU / No-WebGL CSS fallback layer -->
+        <div id="fallback-stage" class="fallback-stage" aria-hidden="true" hidden></div>
+
+        <!-- Subtle vignette & golden sanctum light wash -->
+        <div class="sanctum-vignette" aria-hidden="true"></div>
+        <div class="darshan-rays" id="darshan-rays" aria-hidden="true"></div>
+
+        <!-- Synchronized Ornate Seven Doors of Vaikuntham Layer -->
+        <div class="vaikuntha-doors" id="vaikuntha-doors" aria-hidden="true">
+          <!-- Populated dynamically with ornate Dravidian brass temple door SVGs -->
+        </div>
+
+        <!-- Golden Divine Light Motes / Bokeh Canvas -->
+        <canvas id="ember-canvas" aria-hidden="true"></canvas>
+
+        <!-- Horizontal 4-Product Divine Pop-Out Showcase (appears right after Venkateswara Darshanam) -->
+        <div class="divine-showcase" id="divine-showcase" aria-label="Sacred Cycle Brand offerings emerging after Darshanam">
+          <div class="divine-showcase-head">
+            <span class="mono-kicker">BLESSINGS IN EVERY OFFERING · CYCLE BRAND</span>
+            <h2 class="divine-showcase-title">Four Sacred <em>Offerings</em> Revealed</h2>
+          </div>
+          <div class="divine-cards-row" id="divine-cards-row">
+            <!-- Populated from PRODUCTS (4 horizontal cards popping out one by one) -->
+          </div>
+        </div>
+
+        <!-- Chapter Narrative Overlay Stage (pointer-events: none wrapper) -->
+        <div class="story-hud" id="story-hud">
+          <!-- Populated dynamically from CHAPTERS -->
+        </div>
+
+        <!-- Live Door Counter Badge (visible only during Seven Doors sequence) -->
+        <div class="door-indicator" id="door-indicator" aria-live="polite">
+          <span class="mono-kicker">VAIKUNTHA DWARA</span>
+          <div class="door-indicator-row">
+            <span class="door-num" id="door-num">01</span>
+            <span class="door-sep">/ 07</span>
+          </div>
+          <span class="door-name" id="door-name">Threshold of Quiet Mind</span>
+        </div>
+
+        <!-- Right Vertical Chapter Rail -->
+        <nav class="chapter-rail" id="chapter-rail" aria-label="Journey chapters">
+          <!-- Populated from CHAPTERS -->
+        </nav>
+
+        <!-- Bottom Frame Scrubber HUD -->
+        <div class="scrubber-hud" aria-label="Cinema frame progress">
+          <div class="scrubber-meta">
+            <span id="frame-readout">FRAME 001 / 240</span>
+            <span class="scrubber-divider">·</span>
+            <span id="chapter-readout">01 / 09</span>
+          </div>
+          <div class="scrubber-track" aria-hidden="true">
+            <div class="scrubber-fill" id="scrubber-fill"></div>
+          </div>
+          <button type="button" class="scroll-cue" id="scroll-cue" aria-label="Scroll to next chapter">
+            <span id="scroll-cue-text">Scroll to ascend</span>
+            <span class="scroll-arrow" aria-hidden="true">↓</span>
+          </button>
+        </div>
+
+      </div>
+    </section>
+
+    <!-- =========================================================
+         CYCLE BRAND POOJA COLLECTION (Editorial Grid + Pop-out Details)
+         ========================================================= -->
+    <section id="collection" class="collection-section" aria-labelledby="collection-heading">
+      <div class="section-container">
+        <div class="section-header">
+          <div>
+            <p class="mono-kicker">CYCLE BRAND · SACRED ESSENTIALS</p>
+            <h2 id="collection-heading" class="section-title">Bring the <em>Sanctum</em> Home</h2>
+            <p class="section-lead">
+              From hand-rolled natural agarbatti to resonant sambrani dhoopa and pure crystalline karpoor — every offering is crafted to honor daily prayer and festive Vaikuntha rituals.
+            </p>
+          </div>
+          <div class="filter-bar" role="tablist" aria-label="Filter pooja products">
+            <button type="button" class="filter-pill is-active" data-filter="all" role="tab" aria-selected="true">All Offerings</button>
+            <button type="button" class="filter-pill" data-filter="agarbatti" role="tab" aria-selected="false">Agarbatti</button>
+            <button type="button" class="filter-pill" data-filter="dhoopa" role="tab" aria-selected="false">Dhoopa</button>
+            <button type="button" class="filter-pill" data-filter="karpoor" role="tab" aria-selected="false">Karpoor</button>
+            <button type="button" class="filter-pill" data-filter="samagri" role="tab" aria-selected="false">Samagri</button>
+          </div>
+        </div>
+
+        <div class="product-grid" id="product-grid">
+          <!-- Populated from PRODUCTS single source of truth -->
+        </div>
+      </div>
+    </section>
+
+    <!-- =========================================================
+         INTERACTIVE POOJA THALI BUILDER (localStorage persisted)
+         ========================================================= -->
+    <section id="builder" class="builder-section" aria-labelledby="builder-heading">
+      <div class="section-container">
+        <div class="builder-card">
+          <div class="builder-info">
+            <p class="mono-kicker">CUSTOM RITUAL CONFIGURATOR</p>
+            <h2 id="builder-heading" class="section-title">Compose Your <em>Pooja Thali</em></h2>
+            <p class="section-lead">
+              Select the exact agarbatti, dhoopa, camphor, and samagri essentials for your morning sankalpam or Vaikuntha Ekadashi archana. Your selection is saved automatically in your browser.
+            </p>
+            <div class="builder-presets">
+              <button type="button" class="pill-btn" id="preset-daily">Daily Morning Kit</button>
+              <button type="button" class="pill-btn" id="preset-ekadashi">Vaikuntha Ekadashi Kit</button>
+              <button type="button" class="pill-btn" id="preset-clear">Clear Thali</button>
+            </div>
+          </div>
+
+          <div class="builder-summary">
+            <div class="thali-items-list" id="builder-items-list">
+              <!-- Live list of selected products -->
+            </div>
+            <div class="builder-totals">
+              <div class="total-row">
+                <span>Selected Items</span>
+                <strong id="builder-item-count">0</strong>
+              </div>
+              <div class="total-row total-grand">
+                <span>Estimated Offering</span>
+                <strong id="builder-total-price">₹0</strong>
+              </div>
+              <button type="button" class="primary-btn" id="reserve-thali-btn">Reserve Pooja Thali</button>
+              <p class="builder-note" id="builder-feedback" aria-live="polite"></p>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <!-- Site Footer -->
+  <footer class="site-footer">
+    <div class="section-container footer-inner">
+      <div class="footer-brand">
+        <span class="brand-title">CYCLE BRAND</span>
+        <span class="footer-sub">Vaikuntha Dwara Darshanam · Interactive Concept Experience</span>
+      </div>
+      <p class="footer-disclaimer">
+        Concept &amp; fan showcase crafted for design demonstration. Visual plates are AI-generated editorial art created specifically for this scroll-driven experience. Not officially affiliated with or endorsed by N. Ranga Rao &amp; Sons Pvt. Ltd. (Cycle Pure Agarbathies).
+      </p>
+    </div>
+  </footer>
+
+  <!-- Product Pop-out Detail Drawer / Modal -->
+  <div id="product-modal" class="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="modal-title" hidden>
+    <div class="modal-panel">
+      <button type="button" id="modal-close" class="modal-close" aria-label="Close product details">✕</button>
+      <div class="modal-media">
+        <img id="modal-img" src="" alt="" />
+      </div>
+      <div class="modal-body">
+        <p class="mono-kicker" id="modal-category"></p>
+        <h3 class="modal-title" id="modal-title"></h3>
+        <p class="modal-subtitle" id="modal-subtitle"></p>
+        <p class="modal-desc" id="modal-desc"></p>
+
+        <dl class="modal-specs">
+          <div>
+            <dt>Fragrance Notes</dt>
+            <dd id="modal-notes"></dd>
+          </div>
+          <div>
+            <dt>Burn / Duration</dt>
+            <dd id="modal-duration"></dd>
+          </div>
+          <div>
+            <dt>Pack Size</dt>
+            <dd id="modal-pack"></dd>
+          </div>
+          <div>
+            <dt>Ideal Ritual</dt>
+            <dd id="modal-ritual"></dd>
+          </div>
+        </dl>
+
+        <div class="modal-ritual-tip">
+          <span class="mono-kicker">SACRED USAGE</span>
+          <p id="modal-usage"></p>
+        </div>
+
+        <div class="modal-actions">
+          <span class="modal-price" id="modal-price"></span>
+          <button type="button" class="primary-btn" id="modal-add-btn">Add to Pooja Thali</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Slide-out Thali Drawer -->
+  <aside id="thali-drawer" class="thali-drawer" aria-label="Pooja Thali summary" hidden>
+    <div class="drawer-head">
+      <div>
+        <p class="mono-kicker">YOUR SELECTION</p>
+        <h3 class="drawer-title">Pooja Thali</h3>
+      </div>
+      <button type="button" id="thali-close-btn" class="modal-close" aria-label="Close Pooja Thali">✕</button>
+    </div>
+    <div class="drawer-body" id="drawer-items"></div>
+    <div class="drawer-foot">
+      <div class="total-row total-grand">
+        <span>Total</span>
+        <strong id="drawer-total">₹0</strong>
+      </div>
+      <a href="#builder" class="primary-btn full-width" id="drawer-goto-builder">Review &amp; Reserve Thali</a>
+    </div>
+  </aside>
+
+  <!-- Toast Notification -->
+  <div id="toast" class="toast" role="status" aria-live="polite" hidden></div>
+
+  <script src="engine-gl.js?v=1"></script>
+  <script src="app.js?v=2"></script>
+</body>
+</html>
