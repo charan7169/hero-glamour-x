@@ -12,42 +12,10 @@ services:
         name: Cache-Control
         value: public, max-age=300
   - type: web
-    name: mc-vidhu-universe
-    runtime: static
-    buildCommand: cd mc-vidhu-universe && npm install && npm run build
-    staticPublishPath: ./mc-vidhu-universe/dist
-    routes:
-      - type: rewrite
-        source: /*
-        destination: /index.html
-    headers:
-      - path: /assets/*
-        name: Cache-Control
-        value: public, max-age=31536000, immutable
-      - path: /index.html
-        name: Cache-Control
-        value: public, max-age=300
-  - type: web
     name: khemet-v2-eclipse
     runtime: static
     buildCommand: ""
     staticPublishPath: ./ancient-egypt-experience-v2
-    headers:
-      - path: /assets/*
-        name: Cache-Control
-        value: public, max-age=31536000, immutable
-      - path: /index.html
-        name: Cache-Control
-        value: public, max-age=300
-  - type: web
-    name: mc-vidhu-universe
-    runtime: static
-    buildCommand: cd mc-vidhu-universe && npm install && npm run build
-    staticPublishPath: ./mc-vidhu-universe/dist
-    routes:
-      - type: rewrite
-        source: /*
-        destination: /index.html
     headers:
       - path: /assets/*
         name: Cache-Control
