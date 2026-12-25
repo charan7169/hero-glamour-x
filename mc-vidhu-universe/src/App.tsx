@@ -309,15 +309,21 @@ export default function App() {
           aria-label="MC VIDHU Hero"
           className="relative min-h-[100svh] flex flex-col justify-between pt-20 lg:pt-8 pb-10 px-5 lg:px-14 overflow-hidden border-b border-[rgba(244,243,238,0.14)]"
         >
-          {/* Ambient crimson rim gradient behind right-side portrait */}
-          <div
-            aria-hidden="true"
-            className="absolute inset-0 pointer-events-none"
-            style={{
-              background:
-                'radial-gradient(ellipse 48% 60% at 76% 48%, rgba(217,4,41,0.28) 0%, rgba(5,5,6,0.15) 48%, rgba(5,5,6,0.92) 82%)',
-            }}
-          />
+          {/* Authentic MC VIDHU official performance visual (previous full-bleed image restored) */}
+          <div className="absolute inset-0 pointer-events-none overflow-hidden">
+            <img
+              src="/assets/artist/real-stills/yellinda-teaser.jpg"
+              alt="MC VIDHU performing with crew in official visual"
+              className="hero-artist-img w-full h-full object-cover object-right opacity-55 contrast-115 saturate-90"
+            />
+            <div
+              className="absolute inset-0"
+              style={{
+                background:
+                  'linear-gradient(90deg, rgba(5,5,6,0.88) 0%, rgba(5,5,6,0.52) 45%, rgba(5,5,6,0.18) 100%), linear-gradient(180deg, rgba(5,5,6,0.58) 0%, rgba(5,5,6,0.22) 45%, rgba(5,5,6,0.88) 100%)',
+              }}
+            />
+          </div>
 
           {/* Top Telemetry Strip */}
           <div className="relative z-10 flex flex-wrap items-center justify-between gap-4 pt-2 md:pr-[430px]">
@@ -382,30 +388,8 @@ export default function App() {
               </div>
             </div>
 
-            {/* RIGHT: Clean MC VIDHU face/bust ONLY — excludes hugged guy & promo text */}
-            <div className="lg:col-span-5 flex justify-center lg:justify-end">
-              <div className="relative w-[min(78vw,340px)] aspect-[195/225] overflow-hidden border border-[#D90429]/60 bg-[#050506] shadow-[0_30px_80px_rgba(0,0,0,0.9),0_0_50px_rgba(217,4,41,0.22)]">
-                <img
-                  src="/assets/artist/portraits/hero-vidhu-bust.jpg"
-                  alt="MC VIDHU close-up portrait"
-                  className="hero-artist-img w-full h-full object-cover object-top"
-                  style={{
-                    filter: 'contrast(1.1) saturate(0.95)',
-                  }}
-                />
-                <div
-                  aria-hidden="true"
-                  className="absolute inset-0 pointer-events-none"
-                  style={{
-                    background:
-                      'linear-gradient(180deg, transparent 58%, rgba(5,5,6,0.78) 100%), linear-gradient(90deg, rgba(5,5,6,0.35) 0%, transparent 22%, transparent 82%, rgba(5,5,6,0.3) 100%)',
-                  }}
-                />
-                <span className="absolute bottom-3 left-3 font-mono-meta text-[9px] text-[#F4F3EE]/90 tracking-[0.2em]">
-                  MC VIDHU · 2026
-                </span>
-              </div>
-            </div>
+            {/* RIGHT column left open so the background MC VIDHU image breathes cleanly */}
+            <div className="hidden lg:block lg:col-span-5" aria-hidden="true" />
           </div>
 
           {/* Bottom Hero Footer */}
