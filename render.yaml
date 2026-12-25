@@ -51,3 +51,15 @@ services:
       - path: /index.html
         name: Cache-Control
         value: public, max-age=300
+  - type: web
+    name: mc-vidhu-v2
+    runtime: static
+    buildCommand: ""
+    staticPublishPath: ./mc-vidhu-v2
+    headers:
+      - path: /assets/*
+        name: Cache-Control
+        value: public, max-age=31536000, immutable
+      - path: /index.html
+        name: Cache-Control
+        value: public, max-age=300

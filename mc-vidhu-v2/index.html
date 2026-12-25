@@ -1,0 +1,360 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>MC VIDHU — Official Archive Demo (V2 · Editorial Postcard Edition)</title>
+    <meta
+      name="description"
+      content="MC VIDHU is MC VIDHU. Official Kannada hip-hop artist archive inspired by monumental editorial scrollytelling."
+    />
+    <meta name="theme-color" content="#050506" />
+    <link rel="icon" type="image/svg+xml" href="./favicon.svg" />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Anton&family=IBM+Plex+Mono:wght@400;500;700&family=Inter:wght@400;500;600;700;800&display=swap"
+      rel="stylesheet"
+    />
+    <link rel="stylesheet" href="./styles.css" />
+  </head>
+  <body>
+    <!-- Analog Grain Layer -->
+    <div class="grain" aria-hidden="true"></div>
+
+    <!-- Custom Desktop Red Cursor -->
+    <div class="cursor-dot" id="cursorDot" aria-hidden="true"></div>
+    <div class="cursor-ring" id="cursorRing" aria-hidden="true"></div>
+
+    <!-- Postcard Entry / Preloader Overlay -->
+    <div class="entry-screen" id="entryScreen" role="dialog" aria-label="MC VIDHU Entry">
+      <div class="entry-top">
+        <span class="stamp-pill">KANNADA HIP-HOP · VA RECORDS · 2026</span>
+        <button class="skip-btn" id="skipBtn" type="button">SKIP INTRO [ESC]</button>
+      </div>
+
+      <div class="entry-center">
+        <div class="entry-monogram">
+          <span class="m-letter">M</span><span class="v-letter">V</span>
+        </div>
+        <p class="entry-sub">OFFICIAL POSTCARD ARCHIVE // MC VIDHU IS MC VIDHU</p>
+        <button class="enter-btn" id="enterBtn" type="button">
+          <span>ENTER ARCHIVE</span>
+          <span class="arrow">→</span>
+        </button>
+      </div>
+
+      <div class="entry-bottom">
+        <span>NO AUTOPLAY · SOUND OFF BY DEFAULT</span>
+        <span>EST. 2017 — 2026</span>
+      </div>
+    </div>
+
+    <!-- Minimal Fixed Header -->
+    <header class="site-header" id="siteHeader">
+      <a href="#hero" class="brand-lockup" aria-label="MC VIDHU Home">
+        <span class="brand-badge">MV</span>
+        <span class="brand-name">MC VIDHU</span>
+      </a>
+
+      <nav class="header-nav" aria-label="Primary Navigation">
+        <a href="#manifesto">SUPREME</a>
+        <a href="#discography">ARCHIVE</a>
+        <a href="#timeline">TIMELINE</a>
+        <a href="#videos">VISUALS</a>
+        <a href="#network">NETWORK</a>
+        <a href="#contact">DISPATCH</a>
+      </nav>
+
+      <button class="menu-toggle" id="menuToggle" type="button" aria-label="Open menu">
+        MENU
+      </button>
+    </header>
+
+    <!-- Mobile Navigation Drawer -->
+    <div class="mobile-drawer" id="mobileDrawer" aria-hidden="true">
+      <div class="drawer-head">
+        <span class="brand-name">MC VIDHU</span>
+        <button class="drawer-close" id="drawerClose" type="button">CLOSE ×</button>
+      </div>
+      <div class="drawer-links">
+        <a href="#hero">01 / POSTCARD</a>
+        <a href="#manifesto">02 / SUPREME</a>
+        <a href="#discography">03 / DISCOGRAPHY</a>
+        <a href="#timeline">04 / 2017–2026 TIMELINE</a>
+        <a href="#videos">05 / VISUALS</a>
+        <a href="#network">06 / COLLABORATORS</a>
+        <a href="#contact">07 / DISPATCH</a>
+      </div>
+    </div>
+
+    <main id="smooth-content">
+      <!-- ================================================================
+           00. HERO POSTCARD (daddyyankee.com style cut-out monumental entry)
+           ================================================================ -->
+      <section class="hero-postcard" id="hero">
+        <div class="hero-bg-monogram" aria-hidden="true">MV</div>
+
+        <div class="hero-grid">
+          <div class="hero-copy">
+            <div class="postal-stamp">
+              <span class="dot"></span>
+              <span>POSTMARK · BENGALURU · 2026</span>
+            </div>
+            <h1 class="hero-title">
+              <span class="line-reveal"><span>MC</span></span>
+              <span class="line-reveal"><span class="crimson">VIDHU</span></span>
+            </h1>
+            <p class="hero-tagline">
+              <strong>MC VIDHU IS MC VIDHU.</strong> The artist, the universe, and the movement pushing Kannada hip-hop into a louder arena.
+            </p>
+            <div class="hero-actions">
+              <a href="#manifesto" class="btn-crimson">LATEST: SUPREME →</a>
+              <a href="#timeline" class="btn-outline">2017–2026 STORY</a>
+            </div>
+          </div>
+
+          <div class="hero-frame-wrap parallax-box">
+            <div class="hero-postcard-frame">
+              <img
+                src="./assets/artist/real-stills/yellinda-teaser.jpg"
+                alt="MC VIDHU official performance visual"
+                class="hero-photo"
+              />
+              <div class="frame-stamp">OFFICIAL ARCHIVE // 01</div>
+            </div>
+          </div>
+        </div>
+
+        <div class="hero-footer-strip">
+          <span>THE ARTIST × THE UNIVERSE × THE MOVEMENT</span>
+          <a href="#manifesto" class="scroll-cue">SCROLL TO OPEN ↓</a>
+        </div>
+      </section>
+
+      <!-- Torn-Edge Crimson Paper Wipe Divider -->
+      <div class="torn-divider torn-to-crimson" aria-hidden="true"></div>
+
+      <!-- ================================================================
+           01. FULL-BLEED CRIMSON CHAPTER — LATEST RELEASE TAKEOVER (SUPREME)
+           ================================================================ -->
+      <section class="chapter-crimson" id="manifesto">
+        <div class="chapter-inner">
+          <div class="chapter-meta">
+            <span>CHAPTER 01 // FEATURED DEBUT</span>
+            <span>VA RECORDS · 2026</span>
+          </div>
+
+          <div class="takeover-grid">
+            <div class="takeover-media parallax-box">
+              <button class="video-trigger" id="supremePlayBtn" type="button" data-yt="mm3ygIA1zTU" data-start="20" aria-label="Play SUPREME official video">
+                <img
+                  src="./assets/releases/supreme/supreme-youtube-thumb.jpg"
+                  alt="SUPREME official music video"
+                />
+                <span class="play-badge">▶ WATCH SUPREME</span>
+              </button>
+            </div>
+
+            <div class="takeover-info">
+              <div class="big-year-tag">2026</div>
+              <h2 class="chapter-heading">SUPREME</h2>
+              <p class="chapter-body">
+                The official debut into the Kannada hip-hop scene. Created from the realization: <em>“I’m my first audience. What I feel is what I feel.”</em>
+              </p>
+              <div class="btn-row">
+                <button class="btn-dark" type="button" id="supremeAudioCue">
+                  ▶ PLAY HIGHLIGHT (0:20)
+                </button>
+                <a class="btn-bone-outline" href="https://www.youtube.com/watch?v=mm3ygIA1zTU" target="_blank" rel="noreferrer">
+                  YOUTUBE ↗
+                </a>
+                <a class="btn-bone-outline" href="https://music.apple.com/us/artist/mc-vidhu/1825590927" target="_blank" rel="noreferrer">
+                  APPLE MUSIC ↗
+                </a>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- Torn-Edge Bone-Paper Wipe Divider -->
+      <div class="torn-divider torn-to-bone" aria-hidden="true"></div>
+
+      <!-- ================================================================
+           02. STARK BONE-WHITE EDITORIAL ARCHIVE — 6-ALBUM POSTCARD CATALOG
+           ================================================================ -->
+      <section class="chapter-bone" id="discography">
+        <div class="chapter-inner">
+          <div class="chapter-meta dark-meta">
+            <span>CHAPTER 02 // RECORD POSTCARDS</span>
+            <span>06 VERIFIED RELEASES · FULL-BLEED ARTWORK</span>
+          </div>
+
+          <div class="bone-header">
+            <h2 class="chapter-heading dark-ink">
+              THE <span class="crimson">DISCOGRAPHY</span>
+            </h2>
+            <p class="dark-sub">
+              Every verified single, EP, and collaboration with original official artwork. Click <strong>PLAY</strong> on any postcard to spin audio from its highlight cue right in the mini-player.
+            </p>
+          </div>
+
+          <div class="postcard-grid" id="postcardGrid"></div>
+        </div>
+      </section>
+
+      <!-- Torn-Edge Void Wipe Divider -->
+      <div class="torn-divider torn-to-void" aria-hidden="true"></div>
+
+      <!-- ================================================================
+           03. PINNED ROLLING-YEAR CAREER TIMELINE (daddyyankee.com signature!)
+           ================================================================ -->
+      <section class="chapter-timeline" id="timeline">
+        <div class="chapter-inner">
+          <div class="chapter-meta">
+            <span>CHAPTER 03 // CHRONOLOGICAL ARCHIVE</span>
+            <span>VERIFIED PDF BRIEF · PAGE 6</span>
+          </div>
+
+          <div class="timeline-layout">
+            <!-- Sticky Giant Rolling Year Column -->
+            <div class="timeline-sticky">
+              <span class="sticky-label">CURRENT ERA</span>
+              <div class="rolling-year" id="rollingYear">2017</div>
+              <div class="rolling-title" id="rollingTitle">FIRST BARS ON PAPER</div>
+              <div class="timeline-progress">
+                <div class="timeline-bar" id="timelineBar"></div>
+              </div>
+              <p class="sticky-quote">
+                “I’m my first audience. What I feel is what I feel.”
+              </p>
+            </div>
+
+            <!-- Scrolling Milestone Cards -->
+            <div class="timeline-entries" id="timelineEntries"></div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ================================================================
+           04. VISUAL TRANSMISSIONS & AUTHENTIC STILLS
+           ================================================================ -->
+      <section class="chapter-visuals" id="videos">
+        <div class="chapter-inner">
+          <div class="chapter-meta">
+            <span>CHAPTER 04 // FILM &amp; STILLS</span>
+            <span>OFFICIAL @MCVIDHU ARCHIVE</span>
+          </div>
+          <h2 class="chapter-heading">
+            VISUAL <span class="crimson">REELS</span>
+          </h2>
+          <div class="visuals-grid" id="visualsGrid"></div>
+        </div>
+      </section>
+
+      <!-- Torn-Edge Bone Wipe -->
+      <div class="torn-divider torn-to-bone" aria-hidden="true"></div>
+
+      <!-- ================================================================
+           05. COLLABORATOR PASSPORT STAMP GRID
+           ================================================================ -->
+      <section class="chapter-bone" id="network">
+        <div class="chapter-inner">
+          <div class="chapter-meta dark-meta">
+            <span>CHAPTER 05 // PASSPORT STAMPS</span>
+            <span>VERIFIED COLLABORATORS</span>
+          </div>
+          <h2 class="chapter-heading dark-ink">
+            THE <span class="crimson">NETWORK</span>
+          </h2>
+          <div class="stamp-grid" id="stampGrid"></div>
+        </div>
+      </section>
+
+      <!-- Torn-Edge Crimson Wipe -->
+      <div class="torn-divider torn-to-crimson" aria-hidden="true"></div>
+
+      <!-- ================================================================
+           06. POSTCARD DISPATCH — CONTACT & FOOTER
+           ================================================================ -->
+      <section class="chapter-crimson contact-section" id="contact">
+        <div class="chapter-inner">
+          <div class="chapter-meta">
+            <span>CHAPTER 06 // POSTCARD DISPATCH</span>
+            <span>BOOKINGS · COLLABS · PRESS</span>
+          </div>
+
+          <div class="dispatch-grid">
+            <div class="dispatch-left">
+              <h2 class="chapter-heading">SEND A<br />SIGNAL</h2>
+              <p class="chapter-body">
+                No merch store. No lyrics dump. No live social embeds. Just direct contact, clean links, and WhatsApp fan updates.
+              </p>
+              <div class="dispatch-links">
+                <a href="mailto:management@mcvidhu.com">MANAGEMENT@MCVIDHU.COM ↗</a>
+                <a href="#contact" id="whatsappBtn">WHATSAPP FAN UPDATES (LINK PENDING) ↗</a>
+                <a href="https://www.youtube.com/@mcvidhu" target="_blank" rel="noreferrer">YOUTUBE @MCVIDHU ↗</a>
+                <a href="https://www.instagram.com/mcvidhu.music" target="_blank" rel="noreferrer">INSTAGRAM @MCVIDHU.MUSIC ↗</a>
+                <a href="https://music.apple.com/us/artist/mc-vidhu/1825590927" target="_blank" rel="noreferrer">APPLE MUSIC ↗</a>
+              </div>
+            </div>
+
+            <form class="dispatch-form" id="dispatchForm">
+              <label class="form-label">INQUIRY CATEGORY</label>
+              <div class="cat-row" id="catRow">
+                <button type="button" class="cat-pill active">Bookings</button>
+                <button type="button" class="cat-pill">Collaborations</button>
+                <button type="button" class="cat-pill">Production</button>
+                <button type="button" class="cat-pill">Business</button>
+                <button type="button" class="cat-pill">Press / Media</button>
+              </div>
+              <div class="field-pair">
+                <input type="text" placeholder="Your name / organization" required />
+                <input type="email" placeholder="you@domain.com" required />
+              </div>
+              <textarea rows="4" placeholder="Write your message..." required></textarea>
+              <button type="submit" class="btn-dark">TRANSMIT DISPATCH →</button>
+              <p class="form-status" id="formStatus"></p>
+            </form>
+          </div>
+
+          <footer class="postcard-footer">
+            <span>© 2026 MC VIDHU · MCVIDHU.COM</span>
+            <span>DEMO V2 — EDITORIAL POSTCARD EDITION</span>
+          </footer>
+        </div>
+      </section>
+    </main>
+
+    <!-- Video Lightbox (click-to-load YouTube embed, pauses mini-player automatically!) -->
+    <div class="video-modal" id="videoModal" role="dialog" aria-modal="true" aria-hidden="true">
+      <div class="video-modal-bar">
+        <span id="videoModalTitle">OFFICIAL VIDEO</span>
+        <button id="videoModalClose" type="button">CLOSE ×</button>
+      </div>
+      <div class="video-modal-frame" id="videoModalFrame"></div>
+    </div>
+
+    <!-- Persistent Floating Mini-Player (ONLY — no autoplay, no fullscreen) -->
+    <div class="mini-player" id="miniPlayer">
+      <img id="mpArt" src="./assets/releases/supreme/supreme-youtube-thumb.jpg" alt="Active track" />
+      <div class="mp-info">
+        <span class="mp-status" id="mpStatus">STANDBY</span>
+        <strong id="mpTitle">SUPREME</strong>
+      </div>
+      <button class="mp-btn" id="mpPlay" type="button" aria-label="Play or pause">▶</button>
+      <button class="mp-btn mp-ghost" id="mpNext" type="button" aria-label="Next track">⏭</button>
+      <a class="mp-btn mp-ghost" id="mpYt" href="https://www.youtube.com/watch?v=mm3ygIA1zTU" target="_blank" rel="noreferrer" aria-label="Open on YouTube">↗</a>
+    </div>
+
+    <!-- Hidden Pre-buffered Audio Player -->
+    <div class="audio-sink" id="audioSink" aria-hidden="true"></div>
+
+    <!-- GSAP + Lenis via CDN for buttery inertia scrolling & scroll triggers -->
+    <script src="https://unpkg.com/lenis@1.1.18/dist/lenis.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/gsap/3.12.5/gsap.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/gsap/3.12.5/ScrollTrigger.min.js"></script>
+    <script src="./app.js"></script>
+  </body>
+</html>
