@@ -161,7 +161,7 @@ export const Discography3D: React.FC<Discography3DProps> = ({
               const isVisible = absOff <= 2;
               const isThisPlaying = isVinylPlaying && playingReleaseId === release.id;
 
-              const translateX = offset * (typeof window !== 'undefined' && window.innerWidth < 640 ? 195 : 310) + dragDelta * 0.25;
+              const translateX = offset * (typeof window !== 'undefined' && window.innerWidth < 640 ? 185 : 294) + dragDelta * 0.25;
               const translateZ = isActive ? 90 : -absOff * 190;
               const rotateY = offset * -32;
               const scale = isActive ? 1 : Math.max(0.68, 1 - absOff * 0.16);
@@ -176,7 +176,7 @@ export const Discography3D: React.FC<Discography3DProps> = ({
                   }}
                   style={{
                     position: 'absolute',
-                    width: 'min(76vw, 340px)',
+                    width: 'min(72vw, 322px)',
                     aspectRatio: '1 / 1',
                     transformStyle: 'preserve-3d',
                     transform: `translate3d(${translateX}px, 0, ${translateZ}px) rotateY(${rotateY}deg) scale(${scale})`,
