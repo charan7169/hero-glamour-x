@@ -223,6 +223,17 @@ export const Universe3DCanvas: React.FC<Universe3DCanvasProps> = ({
     renderer.domElement.style.display = 'block';
     container.appendChild(renderer.domElement);
 
+    let isContextLost = false;
+    const onContextLost = (e: Event) => {
+      e.preventDefault();
+      isContextLost = true;
+    };
+    const onContextRestored = () => {
+      isContextLost = false;
+    };
+    renderer.domElement.addEventListener('webglcontextlost', onContextLost, false);
+    renderer.domElement.addEventListener('webglcontextrestored', onContextRestored, false);
+
     const scene = new THREE.Scene();
     scene.fog = new THREE.FogExp2(0x050506, 0.032);
     const envMap = createStudioEnvMap(renderer);
@@ -548,7 +559,7 @@ export const Universe3DCanvas: React.FC<Universe3DCanvasProps> = ({
 
     const animate = () => {
       rafId = requestAnimationFrame(animate);
-      if (!isVis || !renderer) return;
+      if (!isVis || isContextLost || !renderer) return;
 
       const t = clock.getElapsedTime();
       const { activeSection: sec, activeAlbum: alb, isVinylPlaying: playing } = stateRef.current;
@@ -653,6 +664,8 @@ export const Universe3DCanvas: React.FC<Universe3DCanvasProps> = ({
       window.removeEventListener('pointermove', onPointerMove);
       window.removeEventListener('resize', onResize);
       document.removeEventListener('visibilitychange', onVis);
+      renderer?.domElement.removeEventListener('webglcontextlost', onContextLost);
+      renderer?.domElement.removeEventListener('webglcontextrestored', onContextRestored);
       envMap.dispose();
       pGeo.dispose();
       pMat.dispose();

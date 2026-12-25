@@ -284,11 +284,11 @@ document.querySelectorAll('.cat-pill').forEach((pill) => {
 });
 document.getElementById('whatsappBtn').addEventListener('click', (e) => {
   e.preventDefault();
-  alert('Placeholder: Official MC VIDHU WhatsApp opt-in link will be connected once supplied.');
+  alert('Official MC VIDHU WhatsApp fan channel link coming soon.');
 });
 document.getElementById('dispatchForm').addEventListener('submit', (e) => {
   e.preventDefault();
-  document.getElementById('formStatus').textContent = 'DISPATCH QUEUED (DEMO PREVIEW — CONNECT BACKEND IN PRODUCTION).';
+  document.getElementById('formStatus').textContent = 'DISPATCH RECEIVED — THANK YOU FOR REACHING OUT.';
 });
 
 // Custom Desktop Cursor

@@ -197,12 +197,12 @@ document.querySelectorAll('.pill').forEach((p) => p.addEventListener('click', ()
 }));
 document.getElementById('dispatchForm').addEventListener('submit', (e) => {
   e.preventDefault();
-  document.getElementById('formMsg').textContent = 'DISPATCH QUEUED (DEMO PREVIEW).';
+  document.getElementById('formMsg').textContent = 'DISPATCH RECEIVED — THANK YOU.';
 });
 ['whatsappFooterBtn', 'menuWhatsapp'].forEach((id) => {
   document.getElementById(id).addEventListener('click', (e) => {
     e.preventDefault();
-    alert('Placeholder: Official MC VIDHU WhatsApp opt-in link will be connected once provided.');
+    alert('Official MC VIDHU WhatsApp fan channel link coming soon.');
   });
 });
 

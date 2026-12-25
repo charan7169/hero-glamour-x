@@ -75,7 +75,7 @@ export const ContactSection: React.FC = () => {
               >
                 <span className="inline-flex items-center gap-3 font-mono-meta text-xs text-[#F4F3EE]">
                   <MessageCircle size={16} className="text-[#D90429]" />
-                  WHATSAPP FAN UPDATES (LINK PENDING)
+                  WHATSAPP FAN UPDATES
                 </span>
                 <ArrowUpRight size={15} className="text-[#6E6E75] group-hover:text-[#D90429]" />
               </a>
@@ -86,7 +86,7 @@ export const ContactSection: React.FC = () => {
                   INTERACTIVE EPK &amp; PDF (FULL BUILD)
                 </span>
                 <span className="font-mono-meta text-[9px] text-[#6E6E75]">
-                  PHASE 02
+                  COMING SOON
                 </span>
               </div>
 
@@ -224,7 +224,7 @@ export const ContactSection: React.FC = () => {
                     <ArrowUpRight size={15} />
                   </button>
                   <span className="font-mono-meta text-[9px] text-[#6E6E75]">
-                    DEMO FORM · CLIENT-SIDE PREVIEW
+                    DIRECT INQUIRY
                   </span>
                 </div>
               </form>

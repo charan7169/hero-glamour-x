@@ -76,12 +76,48 @@ export default function App() {
     setIsVinylPlaying(true);
   };
 
+  // Open release with shareable URL hash (#/release/supreme) + pause background audio
   const handleOpenRelease = (release: ReleaseItem) => {
     setIsVinylPlaying(false);
     ambientSignal.stop();
     setSoundEnabled(false);
     setSelectedRelease(release);
+    try {
+      window.history.pushState({ releaseId: release.id }, '', `#/release/${release.id}`);
+    } catch { /* ignore */ }
   };
+
+  const handleCloseRelease = () => {
+    setSelectedRelease(null);
+    if (window.location.hash.startsWith('#/release/')) {
+      try {
+        window.history.pushState(null, '', window.location.pathname + window.location.search);
+      } catch { /* ignore */ }
+    }
+  };
+
+  // Support direct deep links (#/release/supreme) and browser back/forward buttons
+  useEffect(() => {
+    const syncFromHash = () => {
+      const m = window.location.hash.match(/^#\/release\/([a-z0-9-]+)$/i);
+      if (m) {
+        const found = RELEASES.find((r) => r.id.toLowerCase() === m[1].toLowerCase());
+        if (found) {
+          setIsVinylPlaying(false);
+          setSelectedRelease(found);
+          return;
+        }
+      }
+      setSelectedRelease(null);
+    };
+    syncFromHash();
+    window.addEventListener('popstate', syncFromHash);
+    window.addEventListener('hashchange', syncFromHash);
+    return () => {
+      window.removeEventListener('popstate', syncFromHash);
+      window.removeEventListener('hashchange', syncFromHash);
+    };
+  }, []);
 
   const handlePauseAllAudio = () => {
     setIsVinylPlaying(false);
@@ -273,18 +309,18 @@ export default function App() {
           aria-label="MC VIDHU Hero"
           className="relative min-h-[100svh] flex flex-col justify-between pt-20 lg:pt-8 pb-10 px-5 lg:px-14 overflow-hidden border-b border-[rgba(244,243,238,0.14)]"
         >
-          {/* Dramatic live stage mic silhouette (replaces SUPREME album cover in Hero; swap with real MC VIDHU live photo when provided) */}
+          {/* Authentic MC VIDHU official performance visual */}
           <div className="absolute inset-0 pointer-events-none overflow-hidden">
             <img
-              src="/assets/artist/performances/hero-stage-silhouette.jpg"
-              alt="Backlit crimson concert stage silhouette holding a microphone"
-              className="hero-artist-img w-full h-full object-cover object-center opacity-60 contrast-115"
+              src="/assets/artist/real-stills/yellinda-teaser.jpg"
+              alt="MC VIDHU performing with crew in official visual"
+              className="hero-artist-img w-full h-full object-cover object-center opacity-50 contrast-115 saturate-90"
             />
             <div
               className="absolute inset-0"
               style={{
                 background:
-                  'linear-gradient(180deg, rgba(5,5,6,0.52) 0%, rgba(5,5,6,0.18) 45%, rgba(5,5,6,0.8) 100%)',
+                  'linear-gradient(180deg, rgba(5,5,6,0.58) 0%, rgba(5,5,6,0.24) 45%, rgba(5,5,6,0.88) 100%)',
               }}
             />
           </div>
@@ -302,7 +338,7 @@ export default function App() {
                 {ARTIST_IDENTITY.tagline}
               </span>
               <span className="font-mono-meta text-[10px] px-2.5 py-1 border border-[#D90429] text-[#D90429]">
-                DEMO v1.0
+                2026
               </span>
             </div>
           </div>
@@ -412,7 +448,7 @@ export default function App() {
                 <span className="w-12 h-[1px] bg-[#D90429]" />
               </div>
               <span className="font-mono-meta text-[10px] text-[#6E6E75]">
-                CMS-READY · FEATURED FLAG IN CATALOG.TS
+                VA RECORDS · {featured.year}
               </span>
             </div>
 
@@ -521,8 +557,8 @@ export default function App() {
       {/* Reusable Individual Release Detail Experience */}
       <ReleaseDetailModal
         release={selectedRelease}
-        onClose={() => setSelectedRelease(null)}
-        onSelectRelease={(r) => setSelectedRelease(r)}
+        onClose={handleCloseRelease}
+        onSelectRelease={(r) => handleOpenRelease(r)}
       />
 
       {/* Zero-Pause Pre-buffered Seamless Crossfade Audio Engine (all 6 real tracks!) */}

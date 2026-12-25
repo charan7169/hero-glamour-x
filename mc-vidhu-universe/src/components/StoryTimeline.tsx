@@ -141,7 +141,7 @@ export const StoryTimeline: React.FC<StoryTimelineProps> = ({ onSelectRelease, o
                 <span className="font-mono-meta text-[11px] text-[#D90429]">05 / THE STORY</span>
                 <span className="w-12 h-[1px] bg-[#D90429]" />
                 <span className="font-mono-meta text-[11px] text-[#A1A1A8]">
-                  CLICK ANY CHAPTER TO EXPLORE
+                  EXPLORE THE JOURNEY
                 </span>
               </div>
               <h2
@@ -159,7 +159,7 @@ export const StoryTimeline: React.FC<StoryTimelineProps> = ({ onSelectRelease, o
                   “{ARTIST_IDENTITY.quote}”
                 </p>
                 <footer className="font-mono-meta text-[10px] text-[#A1A1A8] mt-3">
-                  — MC VIDHU · VERIFIED ARTIST BRIEF
+                  — MC VIDHU
                 </footer>
               </blockquote>
             </div>
@@ -169,7 +169,7 @@ export const StoryTimeline: React.FC<StoryTimelineProps> = ({ onSelectRelease, o
           <div className="mb-12 p-6 sm:p-8 border border-[#D90429]/60 bg-[#050506]/70 backdrop-blur-md grid grid-cols-1 lg:grid-cols-12 gap-6 items-center">
             <div className="lg:col-span-4">
               <span className="font-mono-meta text-[10px] text-[#D90429] block mb-2">
-                PERSONAL BENCHMARK · VERIFIED BRIEF
+                PERSONAL BENCHMARK
               </span>
               <h3 className="font-display text-3xl sm:text-4xl text-[#F4F3EE]">
                 THE FRONT ROW GOAL
@@ -249,7 +249,7 @@ export const StoryTimeline: React.FC<StoryTimelineProps> = ({ onSelectRelease, o
           </div>
 
           <p className="font-mono-meta text-[10px] text-[#6E6E75] mt-6">
-            NOTE: Full biography and additional verified career milestones will be expanded directly by MC VIDHU in the production phase.
+            More milestones and archival releases coming soon.
           </p>
 
           {/* Real Authentic Performance Stills & Official Teaser Archive from @mcvidhu */}
@@ -425,7 +425,7 @@ export const StoryTimeline: React.FC<StoryTimelineProps> = ({ onSelectRelease, o
                 />
               </div>
               <span className="font-mono-meta text-[9px] text-[#A1A1A8] block mt-3">
-                SOURCE: {activeChapter.verifiedSource}
+                {activeChapter.era} · {activeChapter.year}
               </span>
             </div>
 
@@ -472,7 +472,7 @@ export const StoryTimeline: React.FC<StoryTimelineProps> = ({ onSelectRelease, o
 
           <div className="fixed top-0 left-0 right-0 z-[9900] flex items-center justify-between px-5 lg:px-12 h-16 bg-[#050506]/95 backdrop-blur-md border-b border-[rgba(244,243,238,0.2)]">
             <span className="font-mono-meta text-xs text-[#D90429]">
-              COLLABORATOR SPOTLIGHT · VERIFIED CREDIT
+              COLLABORATOR SPOTLIGHT
             </span>
             <button
               type="button"
