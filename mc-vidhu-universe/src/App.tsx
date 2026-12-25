@@ -147,11 +147,23 @@ export default function App() {
     const prefersReduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
     if (prefersReduced) return;
 
+    // Subtle mouse-responsive parallax inside Hero (zero React re-renders!)
+    const heroEl = document.getElementById('hero');
+    const onHeroMove = (e: PointerEvent) => {
+      if (!heroEl) return;
+      const nx = (e.clientX / Math.max(window.innerWidth, 1) - 0.5) * 2;
+      const ny = (e.clientY / Math.max(window.innerHeight, 1) - 0.5) * 2;
+      heroEl.style.setProperty('--hpx', nx.toFixed(3));
+      heroEl.style.setProperty('--hpy', ny.toFixed(3));
+    };
+    window.addEventListener('pointermove', onHeroMove, { passive: true });
+
     const ctx = gsap.context(() => {
-      // Hero image subtle parallax depth on scroll
+
+      // Hero portrait subtle parallax depth on scroll
       gsap.to('.hero-artist-img', {
-        yPercent: 16,
-        scale: 1.08,
+        yPercent: 12,
+        scale: 1.05,
         ease: 'none',
         scrollTrigger: {
           trigger: '#hero',
@@ -222,7 +234,10 @@ export default function App() {
       });
     }, rootRef);
 
-    return () => ctx.revert();
+    return () => {
+      window.removeEventListener('pointermove', onHeroMove);
+      ctx.revert();
+    };
   }, []);
 
   // Deterministic active-section resolver (zero IntersectionObserver collisions at top or bottom!)
@@ -307,26 +322,20 @@ export default function App() {
         <section
           id="hero"
           aria-label="MC VIDHU Hero"
-          className="relative min-h-[100svh] flex flex-col justify-between pt-20 lg:pt-8 pb-10 px-5 lg:px-14 overflow-hidden border-b border-[rgba(244,243,238,0.14)]"
+          className="relative min-h-[100svh] flex flex-col justify-between pt-20 lg:pt-8 pb-8 px-5 lg:px-14 overflow-hidden border-b border-[rgba(244,243,238,0.14)]"
         >
-          {/* Authentic MC VIDHU official performance visual */}
-          <div className="absolute inset-0 pointer-events-none overflow-hidden">
-            <img
-              src="/assets/artist/real-stills/yellinda-teaser.jpg"
-              alt="MC VIDHU performing with crew in official visual"
-              className="hero-artist-img w-full h-full object-cover object-center opacity-50 contrast-115 saturate-90"
-            />
-            <div
-              className="absolute inset-0"
-              style={{
-                background:
-                  'linear-gradient(180deg, rgba(5,5,6,0.58) 0%, rgba(5,5,6,0.24) 45%, rgba(5,5,6,0.88) 100%)',
-              }}
-            />
-          </div>
+          {/* Ambient crimson rim backlight behind artist */}
+          <div
+            aria-hidden="true"
+            className="absolute inset-0 pointer-events-none"
+            style={{
+              background:
+                'radial-gradient(ellipse 46% 52% at 50% 42%, rgba(217,4,41,0.28) 0%, rgba(120,2,20,0.08) 42%, rgba(5,5,6,0) 72%)',
+            }}
+          />
 
           {/* Top Telemetry Strip */}
-          <div className="relative z-10 flex flex-wrap items-center justify-between gap-4 pt-2 md:pr-[430px]">
+          <div className="relative z-30 flex flex-wrap items-center justify-between gap-4 pt-2 md:pr-[340px]">
             <div className="flex items-center gap-3">
               <span className="signal-dot" />
               <span className="font-mono-meta text-[10px] sm:text-xs text-[#F4F3EE]">
@@ -343,26 +352,54 @@ export default function App() {
             </div>
           </div>
 
-          {/* Center Oversized Display Composition */}
-          <div className="hero-wordmark-drift relative z-10 my-auto py-12 lg:py-8">
-            <p className="font-mono-meta text-[11px] sm:text-xs text-[#D90429] mb-3 tracking-[0.22em]">
-              OFFICIAL ARTIST UNIVERSE · {ARTIST_IDENTITY.label}
-            </p>
-            <h1
-              className="font-display text-[#F4F3EE] select-none"
+          {/* Center Layered 3D Composition: Eyes ABOVE oversized MC / VIDHU typography */}
+          <div className="relative flex-1 flex flex-col items-center justify-center my-auto py-4 lg:py-0 min-h-[430px] sm:min-h-[520px] lg:min-h-[560px]">
+            {/* Authentic Solo MC VIDHU Portrait — cleanly cropped, zero promo text, soft edge mask + crimson rim glow */}
+            <div
+              className="hero-enter-portrait absolute inset-x-0 top-0 bottom-0 flex items-center justify-center pointer-events-none z-20"
               style={{
-                fontSize: 'clamp(4.4rem, 16.5vw, 15.5rem)',
-                lineHeight: 0.82,
-                letterSpacing: '-0.025em',
-                textShadow: '0 24px 80px rgba(0,0,0,0.85)',
+                transform:
+                  'translate3d(calc(var(--hpx, 0) * -10px), calc(var(--hpy, 0) * -6px), 0)',
+                transition: 'transform 0.18s ease-out',
               }}
             >
-              MC <span className="text-[#D90429]">VIDHU</span>
-            </h1>
+              <img
+                src="/assets/artist/portraits/hero-mcvidhu-solo.jpg"
+                alt="MC VIDHU official portrait"
+                className="hero-artist-img hero-portrait-mask h-[60vh] sm:h-[68vh] lg:h-[78vh] w-auto max-w-[92vw] object-contain object-top select-none"
+              />
+            </div>
 
-            <div className="mt-8 lg:mt-10 grid grid-cols-1 lg:grid-cols-12 gap-6 items-end">
+            {/* Oversized Layered Display Typography — positioned cleanly below eye-line */}
+            <div
+              className="hero-wordmark-drift hero-enter-type relative z-10 w-full flex flex-col items-center justify-end mt-auto pb-2 sm:pb-6 lg:pb-8 pointer-events-none select-none"
+              style={{
+                transform:
+                  'translate3d(calc(var(--hpx, 0) * 14px), calc(var(--hpy, 0) * 8px), 0)',
+                transition: 'transform 0.22s ease-out',
+              }}
+            >
+              <p className="font-mono-meta text-[10px] sm:text-xs text-[#D90429] mb-2 tracking-[0.26em] text-center drop-shadow-[0_2px_12px_rgba(0,0,0,0.95)]">
+                OFFICIAL ARTIST · {ARTIST_IDENTITY.label}
+              </p>
+              <h1
+                className="font-display w-full text-center flex items-baseline justify-center gap-x-[0.14em] sm:gap-x-[0.22em] leading-[0.82] tracking-[-0.025em]"
+                style={{
+                  fontSize: 'clamp(3.6rem, 15.2vw, 13.8rem)',
+                  textShadow: '0 22px 70px rgba(0,0,0,0.9)',
+                }}
+              >
+                <span className="text-[#F4F3EE]">MC</span>
+                <span className="text-[#D90429]">VIDHU</span>
+              </h1>
+            </div>
+          </div>
+
+          {/* Bottom Action & Scroll Bar */}
+          <div className="relative z-30 flex flex-col gap-5">
+            <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-end">
               <div className="lg:col-span-6">
-                <p className="text-base sm:text-lg text-[#F4F3EE]/90 max-w-xl leading-relaxed font-light">
+                <p className="text-sm sm:text-base text-[#F4F3EE]/90 max-w-xl leading-relaxed font-light drop-shadow-[0_2px_10px_rgba(0,0,0,0.9)]">
                   {ARTIST_IDENTITY.mantra} A dark, cinematic digital home for pen game, lyricism, experimentation, and the movement pushing Kannada hip-hop forward.
                 </p>
               </div>
@@ -386,33 +423,32 @@ export default function App() {
                 </button>
               </div>
             </div>
-          </div>
 
-          {/* Bottom Hero Footer */}
-          <div className="relative z-10 flex items-center justify-between gap-4 border-t border-[rgba(244,243,238,0.16)] pt-5 sm:pr-[410px]">
-            <button
-              type="button"
-              onClick={() => scrollToSection('takeover')}
-              className="inline-flex items-center gap-2 font-mono-meta text-[10px] text-[#A1A1A8] hover:text-[#F4F3EE] transition-colors"
-            >
-              <ArrowDown size={14} className="text-[#D90429] animate-bounce" />
-              <span>Scroll to enter</span>
-            </button>
-            <div className="flex items-center gap-4">
-              {ARTIST_IDENTITY.socials
-                .filter((s) => s.status === 'verified')
-                .map((s) => (
-                  <a
-                    key={s.label}
-                    href={s.url}
-                    target="_blank"
-                    rel="noreferrer"
-                    className="hidden sm:inline-flex items-center gap-1 font-mono-meta text-[10px] text-[#A1A1A8] hover:text-[#D90429] transition-colors"
-                  >
-                    <span>{s.label}</span>
-                    <ArrowUpRight size={11} />
-                  </a>
-                ))}
+            <div className="flex items-center justify-between gap-4 border-t border-[rgba(244,243,238,0.16)] pt-4 sm:pr-[410px]">
+              <button
+                type="button"
+                onClick={() => scrollToSection('takeover')}
+                className="inline-flex items-center gap-2 font-mono-meta text-[10px] text-[#A1A1A8] hover:text-[#F4F3EE] transition-colors"
+              >
+                <ArrowDown size={14} className="text-[#D90429] animate-bounce" />
+                <span>Scroll to enter</span>
+              </button>
+              <div className="flex items-center gap-4">
+                {ARTIST_IDENTITY.socials
+                  .filter((s) => s.status === 'verified')
+                  .map((s) => (
+                    <a
+                      key={s.label}
+                      href={s.url}
+                      target="_blank"
+                      rel="noreferrer"
+                      className="hidden sm:inline-flex items-center gap-1 font-mono-meta text-[10px] text-[#A1A1A8] hover:text-[#D90429] transition-colors"
+                    >
+                      <span>{s.label}</span>
+                      <ArrowUpRight size={11} />
+                    </a>
+                  ))}
+              </div>
             </div>
           </div>
         </section>
