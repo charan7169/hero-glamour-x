@@ -1,0 +1,86 @@
+{
+  "project": "MC VIDHU — The Digital Universe",
+  "generatedAt": "2026-12-25",
+  "artistVerifiedProfiles": {
+    "youtube": "https://www.youtube.com/@mcvidhu",
+    "instagram": "https://www.instagram.com/mcvidhu.music",
+    "appleMusic": "https://music.apple.com/us/artist/mc-vidhu/1825590927"
+  },
+  "assets": [
+    {
+      "id": "asset-supreme-yt-thumb",
+      "filename": "public/assets/releases/supreme/supreme-youtube-thumb.jpg",
+      "posterCopy": "public/assets/videos/posters/supreme-poster.jpg",
+      "sourceUrl": "https://www.youtube.com/watch?v=mm3ygIA1zTU",
+      "thumbnailUrl": "https://i.ytimg.com/vi/mm3ygIA1zTU/maxresdefault.jpg",
+      "creator": "MC VIDHU / VA Records",
+      "identityVerified": true,
+      "nativeResolution": "1280x720",
+      "format": "JPEG",
+      "bytes": 161251,
+      "category": "officially-embeddable-thumbnail",
+      "permissionStatus": "Public official YouTube video thumbnail; replace with client high-res master for production",
+      "intendedSection": "Hero, Latest Release Takeover, 3D Discography, Video Archive",
+      "clientApprovalStatus": "PENDING_CLIENT_HIGH_RES_MASTER"
+    },
+    {
+      "id": "asset-soup-yt-thumb",
+      "filename": "public/assets/releases/soup/soup-youtube-thumb.jpg",
+      "posterCopy": "public/assets/videos/posters/soup-poster.jpg",
+      "sourceUrl": "https://www.youtube.com/watch?v=-vGcMlxfoPM",
+      "thumbnailUrl": "https://i.ytimg.com/vi/-vGcMlxfoPM/maxresdefault.jpg",
+      "creator": "MC VIDHU / Kalpavrix / VA Records (Prod. Yxung Miller)",
+      "identityVerified": true,
+      "nativeResolution": "1280x720",
+      "format": "JPEG",
+      "bytes": 303344,
+      "category": "officially-embeddable-thumbnail",
+      "permissionStatus": "Public official YouTube video thumbnail; replace with client high-res master for production",
+      "intendedSection": "3D Discography, Video Archive, Navigation Preview",
+      "clientApprovalStatus": "PENDING_CLIENT_HIGH_RES_MASTER"
+    },
+    {
+      "id": "asset-yellinda-bande-yt-thumb",
+      "filename": "public/assets/releases/yellinda-bande/yellinda-bande-youtube-thumb.jpg",
+      "posterCopy": "public/assets/videos/posters/yellinda-bande-poster.jpg",
+      "sourceUrl": "https://www.youtube.com/watch?v=FZu8U7YO2to",
+      "thumbnailUrl": "https://i.ytimg.com/vi/FZu8U7YO2to/maxresdefault.jpg",
+      "creator": "MC VIDHU x Sattva / Kalpavrix / VA Records",
+      "identityVerified": true,
+      "nativeResolution": "1280x720",
+      "format": "JPEG",
+      "bytes": 148443,
+      "category": "officially-embeddable-thumbnail",
+      "permissionStatus": "Public official YouTube video thumbnail; replace with client high-res master for production",
+      "intendedSection": "3D Discography, Video Archive, Navigation Preview",
+      "clientApprovalStatus": "PENDING_CLIENT_HIGH_RES_MASTER"
+    },
+    {
+      "id": "asset-mv-monogram",
+      "filename": "public/favicon.svg",
+      "sourceUrl": "Original code-generated SVG in repository",
+      "creator": "Demo Agency Concept",
+      "identityVerified": true,
+      "nativeResolution": "Vector SVG",
+      "format": "SVG",
+      "category": "proposed-brand-concept",
+      "permissionStatus": "Original work created for demo proposal",
+      "intendedSection": "Favicon, Preloader, Navigation Rail, Footer",
+      "clientApprovalStatus": "PROPOSED_CONCEPT_AWAITING_APPROVAL"
+    }
+  ],
+  "placeholdersPendingClient": [
+    {
+      "release": "JALAPEÑO (ft. Namitha Shetty)",
+      "reason": "Direct square cover master and official YouTube video ID pending artist confirmation."
+    },
+    {
+      "release": "SAMACHARA (with Rhyzer)",
+      "reason": "Direct square cover master and official streaming links pending artist confirmation."
+    },
+    {
+      "release": "STONED AF (Prod. Rhyzer)",
+      "reason": "Direct square cover master and official YouTube embed ID pending artist confirmation."
+    }
+  ]
+}
