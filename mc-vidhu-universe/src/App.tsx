@@ -316,37 +316,37 @@ export default function App() {
               alt="MC VIDHU performing with crew in official visual"
               className="hero-artist-img w-full h-full object-cover object-[70%_22%] lg:object-right opacity-68 contrast-125 brightness-105 saturate-95"
             />
-            {/* 1. Firmly mask top YELLINDA BANDE promo lettering & left/right secondary crowd */}
+            {/* 1. Mask top YELLINDA BANDE promo lettering while lifting darkness off MC VIDHU's head & face */}
             <div
               className="absolute inset-0"
               style={{
                 background:
-                  'linear-gradient(180deg, #050506 0%, #050506 24%, rgba(5,5,6,0.88) 34%, rgba(5,5,6,0.1) 48%, rgba(5,5,6,0.22) 70%, #050506 100%), linear-gradient(90deg, rgba(5,5,6,0.92) 0%, rgba(5,5,6,0.58) 42%, rgba(5,5,6,0.12) 68%, rgba(5,5,6,0.74) 100%)',
+                  'linear-gradient(180deg, #050506 0%, rgba(5,5,6,0.92) 12%, rgba(5,5,6,0.38) 22%, rgba(5,5,6,0.0) 32%, rgba(5,5,6,0.18) 68%, #050506 100%), linear-gradient(90deg, rgba(5,5,6,0.92) 0%, rgba(5,5,6,0.58) 42%, rgba(5,5,6,0.06) 68%, rgba(5,5,6,0.74) 100%)',
               }}
             />
-            {/* 2. Controlled depth spotlight focusing cleanly on MC VIDHU & dimming secondary figures */}
+            {/* 2. Controlled depth spotlight centered directly over MC VIDHU's face */}
             <div
               className="absolute inset-0"
               style={{
                 background:
-                  'radial-gradient(ellipse 28% 44% at 69% 46%, rgba(5,5,6,0) 0%, rgba(5,5,6,0.34) 56%, rgba(5,5,6,0.78) 100%)',
+                  'radial-gradient(ellipse 26% 36% at 69% 29%, rgba(5,5,6,0) 0%, rgba(5,5,6,0.28) 58%, rgba(5,5,6,0.78) 100%)',
               }}
             />
-            {/* 3. Localized key-light boost on MC VIDHU's face/sunglasses/chain */}
+            {/* 3. Localized key-light boost moved UP to highlight MC VIDHU's face & sunglasses */}
             <div
               className="absolute inset-0"
               style={{
                 background:
-                  'radial-gradient(ellipse 17% 28% at 69% 41%, rgba(255,244,230,0.18) 0%, transparent 72%)',
+                  'radial-gradient(ellipse 18% 26% at 69% 28%, rgba(255,244,230,0.24) 0%, transparent 72%)',
                 mixBlendMode: 'soft-light',
               }}
             />
-            {/* 4. Subtle cinematic crimson rim light around MC VIDHU */}
+            {/* 4. Subtle cinematic crimson rim light aligned with MC VIDHU's head & shoulders */}
             <div
               className="absolute inset-0"
               style={{
                 background:
-                  'radial-gradient(ellipse 24% 38% at 73% 43%, rgba(217,4,41,0.3) 0%, rgba(160,2,28,0.08) 48%, transparent 72%)',
+                  'radial-gradient(ellipse 24% 34% at 73% 30%, rgba(217,4,41,0.32) 0%, rgba(160,2,28,0.08) 48%, transparent 72%)',
                 mixBlendMode: 'screen',
               }}
             />
