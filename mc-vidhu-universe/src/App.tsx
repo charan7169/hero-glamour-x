@@ -307,21 +307,21 @@ export default function App() {
         <section
           id="hero"
           aria-label="MC VIDHU Hero"
-          className="relative min-h-[100svh] flex flex-col justify-between pt-20 lg:pt-8 pb-10 px-5 lg:px-14 overflow-hidden border-b border-[rgba(244,243,238,0.14)]"
+          className="relative min-h-[100svh] flex flex-col justify-between pt-20 lg:pt-8 pb-28 lg:pb-10 px-5 lg:px-14 overflow-hidden border-b border-[rgba(244,243,238,0.14)]"
         >
           {/* Authentic MC VIDHU official performance visual — final localized cinema polish */}
           <div className="absolute inset-0 pointer-events-none overflow-hidden">
             <img
               src="/assets/artist/real-stills/yellinda-teaser.jpg"
               alt="MC VIDHU performing with crew in official visual"
-              className="hero-artist-img w-full h-full object-cover object-right opacity-68 contrast-125 brightness-105 saturate-95"
+              className="hero-artist-img w-full h-full object-cover object-[70%_22%] lg:object-right opacity-68 contrast-125 brightness-105 saturate-95"
             />
-            {/* 1. Softly mask top YELLINDA BANDE promo lettering & left/right secondary crowd */}
+            {/* 1. Firmly mask top YELLINDA BANDE promo lettering & left/right secondary crowd */}
             <div
               className="absolute inset-0"
               style={{
                 background:
-                  'linear-gradient(180deg, #050506 0%, #050506 17%, rgba(5,5,6,0.72) 28%, rgba(5,5,6,0.08) 44%, rgba(5,5,6,0.18) 68%, #050506 100%), linear-gradient(90deg, rgba(5,5,6,0.92) 0%, rgba(5,5,6,0.62) 44%, rgba(5,5,6,0.14) 68%, rgba(5,5,6,0.72) 100%)',
+                  'linear-gradient(180deg, #050506 0%, #050506 24%, rgba(5,5,6,0.88) 34%, rgba(5,5,6,0.1) 48%, rgba(5,5,6,0.22) 70%, #050506 100%), linear-gradient(90deg, rgba(5,5,6,0.92) 0%, rgba(5,5,6,0.58) 42%, rgba(5,5,6,0.12) 68%, rgba(5,5,6,0.74) 100%)',
               }}
             />
             {/* 2. Controlled depth spotlight focusing cleanly on MC VIDHU & dimming secondary figures */}
