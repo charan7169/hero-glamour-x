@@ -22,9 +22,9 @@ const DOMAIN_LEXICON: Record<DetectedDomain, { triggers: string[]; expansions: s
     triggers: [
       "motorcycle", "motorbike", "bike", "two-wheeler", "two wheeler", "scooter",
       "riding showcase", "automotive", "exhaust", "chassis", "glamour", "ducati",
-      "yamaha", "honda", "scroll-scrub", "motocycle", "moto",
+      "yamaha", "honda", "motocycle", "moto",
     ],
-    expansions: ["motorcycle", "automotive", "scroll-video", "hero", "booking"],
+    expansions: ["motorcycle", "automotive", "hero", "booking"],
   },
   "gym-fitness": {
     triggers: [
@@ -47,9 +47,10 @@ const DOMAIN_LEXICON: Record<DetectedDomain, { triggers: string[]; expansions: s
   "music-artist": {
     triggers: [
       "music artist", "album", "discography", "singer", "rapper", "dj", "concert",
-      "tracklist", "band", "hip-hop", "hip hop", "vinyl", "tour dates",
+      "tracklist", "band", "hip-hop", "hip hop", "vinyl", "tour dates", "artist portfolio",
+      "rotating vinyl", "record archive", "album wheel", "spatial discography",
     ],
-    expansions: ["music", "audio", "editorial", "portfolio", "media"],
+    expansions: ["music", "audio", "editorial", "portfolio", "media", "discography", "vinyl"],
   },
   "healthcare-trust": {
     triggers: [

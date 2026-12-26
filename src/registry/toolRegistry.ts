@@ -30,6 +30,7 @@ import {
 import { executeCommand, generateCreativeDirections } from "../commands/interpreter.js";
 import { generateVideoStoryScript } from "../creative/domainIntelligence.js";
 import { CognitiveMemoryEngine } from "../knowledge/cognitiveMemory.js";
+import { searchMotionRecipes } from "../patterns/v4Recipes.js";
 import { sanitizeUntrustedContent } from "../security/guard.js";
 import {
   getSharedKnowledgeStore,
@@ -559,6 +560,17 @@ export const TOOL_REGISTRY: RegisteredToolDef[] = [
     handler: (args, ctx) => getSharedKnowledgeStore().getAuditLogs(args.limit, ctx.callerProjectId),
   },
 
+  {
+    name: "retrieve_motion_recipes",
+    description: "Retrieve complete, runnable, MIT-licensed motion engineering recipes (scroll-controlled 3D camera fly-through, GLSL UV displacement shader transition, draggable rotating vinyl discography) with mobile and accessibility fallbacks.",
+    zodShape: {
+      query: z.string().min(2).describe("Technique or interaction, e.g. 'camera fly-through', 'shader transition', 'rotating vinyl discography'"),
+      limit: z.number().int().min(1).max(10).default(5),
+    },
+    requiredScope: "mcp:read",
+    rest: { method: "POST", path: "/api/v2/recipes/retrieve", operationId: "retrieveMotionRecipes", summary: "Retrieve runnable WebGL, shader, and motion recipes" },
+    handler: (args) => ({ recipes: searchMotionRecipes(args.query, args.limit) }),
+  },
   // --- Video Pipeline, Pixazo & Security Helpers ---
   {
     name: "detect_knowledge_gaps",
