@@ -133,6 +133,7 @@ test("Test E: Independent evaluation catches deliberately flawed website", () =>
     mode: "interactive-3d",
     platform: "web",
     browserTelemetry: {
+      runtimeVerified: true,
       testedViewports: ["390x844"],
       consoleErrors: ["Uncaught TypeError: Cannot read properties of null"],
       axeViolations: [{ id: "image-alt", impact: "critical", description: "Images must have alternate text" }],
