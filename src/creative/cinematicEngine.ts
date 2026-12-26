@@ -21,10 +21,10 @@ export interface RenderingDecision {
 export function selectRenderingTechnology(brief: string): RenderingDecision {
   const q = brief.toLowerCase();
 
-  // CIN-FIX-001: Detect explicit negative constraints so prohibited tech is never selected
-  const forbidWebgl = /\b(no|without|avoid|not|exclude|disable)\s+(3d|webgl|three\.?js|gltf|glb|shaders?|3d\s+models?)\b/.test(q);
-  const forbidVideo = /\b(no|without|avoid|not|exclude)\s+(video|footage|film|time-?lapse)\b/.test(q);
-  const forbidCanvas = /\b(no|without|avoid|not|exclude)\s+(canvas|particles?)\b/.test(q);
+  // CIN-FIX-001: Detect explicit negative constraints (including optional articles a/an/the) so prohibited tech is never selected
+  const forbidWebgl = /\b(no|without|avoid|not|exclude|disable)\s+(?:a\s+|an\s+|the\s+)?(3d|webgl|three\.?js|gltf|glb|shaders?|3d\s+models?)\b/.test(q);
+  const forbidVideo = /\b(no|without|avoid|not|exclude)\s+(?:a\s+|an\s+|the\s+)?(video|footage|film|time-?lapse)\b/.test(q);
+  const forbidCanvas = /\b(no|without|avoid|not|exclude)\s+(?:a\s+|an\s+|the\s+)?(canvas|canvas\s*2d|particles?)\b/.test(q);
 
   if (!forbidWebgl && /\b(3d|webgl|three\.?js|gltf|glb|camera\s*flight|spline|shader|glsl|exploded\s*3d)\b/.test(q)) {
     return {
@@ -36,7 +36,7 @@ export function selectRenderingTechnology(brief: string): RenderingDecision {
       reducedMotionFallback: "Pin camera to hero keyframe and replace continuous motion with crisp opacity crossfades.",
     };
   }
-  if (!forbidCanvas && /\b(particle|particles|grain|dispersion|reassembly|silhouette|waveform)\b/.test(q)) {
+  if (!forbidCanvas && /\b(canvas\s*2d|particles?|grain|dispersion|scatter|reassembl\w*|silhouettes?|waveform)\b/.test(q)) {
     return {
       selected: "canvas-2d",
       rationale: forbidWebgl

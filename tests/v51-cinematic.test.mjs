@@ -19,6 +19,15 @@ test("V5.1 Rendering Decision Engine chooses appropriate lightweight vs WebGL te
     selectRenderingTechnology("Botanical research exhibition with a cinematic prerecorded time-lapse of seed germination and readable scientific captions.").selected,
     "video-assisted"
   );
+  // Independent audit regressions: article negation & explicit Canvas 2D
+  assert.equal(
+    selectRenderingTechnology("Not a video: a static editorial archive.").selected,
+    "semantic-html-css"
+  );
+  assert.equal(
+    selectRenderingTechnology("A museum of lost weaving traditions: visitors scatter and reassemble flat thread silhouettes using Canvas 2D, without 3D models. Include readable oral history transcripts and no autoplay.").selected,
+    "canvas-2d"
+  );
 });
 
 test("V5.1 directCinematicExperience produces worldBible, storyboard, and assetManifest", () => {
