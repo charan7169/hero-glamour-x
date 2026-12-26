@@ -165,10 +165,14 @@ export async function runPlaywrightInspection(params: {
       const overflow = Math.max(0, document.documentElement.scrollWidth - document.documentElement.clientWidth);
       const scrollable = document.documentElement.scrollHeight > window.innerHeight + 10;
 
-      // Capture pre-scroll state of animated/scroll-driven targets
+      // Capture pre-scroll state of animated/scroll-driven targets (including generic elements with transform/opacity/clip-path)
       const preScrollAttr = document.documentElement.getAttribute("data-scroll-progress") || "";
-      const animTargets = Array.from(document.querySelectorAll("[data-scroll-target], [data-animate], canvas, h1"));
-      const preTransforms = animTargets.map((el) => getComputedStyle(el).transform);
+      const candidates = Array.from(document.querySelectorAll("[data-scroll-target], [data-animate], canvas, h1, main section, main div, [style*='transform'], [class*='record'], [class*='box'], [id]"));
+      const animTargets = candidates.slice(0, 40);
+      const preTransforms = animTargets.map((el) => {
+        const cs = getComputedStyle(el);
+        return `${cs.transform}|${cs.opacity}|${cs.clipPath}`;
+      });
 
       // WebGL rendered pixel + async context-loss recovery check
       const canvas = document.querySelector("canvas");
@@ -218,14 +222,21 @@ export async function runPlaywrightInspection(params: {
       };
     });
 
-    // Scroll verification: scroll down and verify scrollY + DOM/transform response
-    await page.evaluate(() => window.scrollTo(0, 420));
+    // Scroll verification: scroll down, await 2 animation frames, and verify scrollY + DOM/transform/opacity/clipPath response
+    await page.evaluate(async () => {
+      window.scrollTo(0, 420);
+      await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
+    });
     await page.waitForTimeout(220);
     const scrollAfter = await page.evaluate((pre) => {
       const scrollDeltaPx = Math.round(window.scrollY);
       const postAttr = document.documentElement.getAttribute("data-scroll-progress") || "";
-      const animTargets = Array.from(document.querySelectorAll("[data-scroll-target], [data-animate], canvas, h1"));
-      const postTransforms = animTargets.map((el) => getComputedStyle(el).transform);
+      const candidates = Array.from(document.querySelectorAll("[data-scroll-target], [data-animate], canvas, h1, main section, main div, [style*='transform'], [class*='record'], [class*='box'], [id]"));
+      const animTargets = candidates.slice(0, 40);
+      const postTransforms = animTargets.map((el) => {
+        const cs = getComputedStyle(el);
+        return `${cs.transform}|${cs.opacity}|${cs.clipPath}`;
+      });
       const transformChanged = postTransforms.some((t, i) => t !== pre.preTransforms[i]);
       return {
         scrollDeltaPx,

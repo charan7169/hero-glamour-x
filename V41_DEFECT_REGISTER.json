@@ -1,0 +1,37 @@
+{
+  "version": "4.1.0",
+  "baseCommit": "00a8b53",
+  "branch": "feat/design-intelligence-v2",
+  "defects": [
+    {
+      "id": "RES-001",
+      "title": "Scroll animation evaluator false negatives",
+      "priority": "P0",
+      "status": "IMPLEMENTED",
+      "rootCause": "src/browser/playwrightLab.ts sampled only [data-scroll-target], [data-animate], canvas, h1 — ignoring generic animated divs/elements and not awaiting requestAnimationFrame ticks after scrollTo.",
+      "correction": "Broadened target sampling (up to 40 elements including style*='transform', main section/div, [id]), inspected transform+opacity+clipPath, and awaited 2 requestAnimationFrame ticks after window.scrollTo."
+    },
+    {
+      "id": "RES-004",
+      "title": "Three.js DirectionalLight initialization bug in recipe-webgl-camera-flight",
+      "priority": "P0",
+      "status": "IMPLEMENTED",
+      "rootCause": "src/patterns/v4Recipes.ts passed new THREE.DirectionalLight(...).position.set(4,6,4) (which returns a Vector3) into scene.add() instead of adding the DirectionalLight instance.",
+      "correction": "Assigned keyLight = new THREE.DirectionalLight(0xffffff, 2.2), called keyLight.position.set(4, 6, 4), then called scene.add(keyLight)."
+    },
+    {
+      "id": "RES-002",
+      "title": "Reduced-motion evaluator false negatives",
+      "priority": "P0",
+      "status": "OPEN",
+      "note": "Needs dedicated normal-vs-reduced-motion target comparison across matched fixtures."
+    },
+    {
+      "id": "RES-003",
+      "title": "Persistent memory records disappearing across ephemeral Render restarts",
+      "priority": "P0",
+      "status": "OPEN",
+      "note": "Supabase oauth_tokens hydration is live; cognitive_memories & knowledge_items Supabase write/hydrate still needs wiring."
+    }
+  ]
+}

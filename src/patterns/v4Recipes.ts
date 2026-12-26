@@ -44,7 +44,9 @@ export function mountCameraFlight(container: HTMLElement) {
     new THREE.MeshStandardMaterial({ color: 0xe5e7eb, metalness: 0.65, roughness: 0.25 })
   );
   scene.add(mesh);
-  scene.add(new THREE.DirectionalLight(0xffffff, 2.2).position.set(4, 6, 4));
+  const keyLight = new THREE.DirectionalLight(0xffffff, 2.2);
+  keyLight.position.set(4, 6, 4);
+  scene.add(keyLight);
   scene.add(new THREE.AmbientLight(0x404040, 1.2));
 
   let progress = 0;
