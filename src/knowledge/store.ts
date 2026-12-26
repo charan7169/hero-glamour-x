@@ -10,6 +10,7 @@ import {
   chunkDocument,
 } from "./embeddings.js";
 import { classifyDomainIntent, computeDomainRelevance } from "./domainClassifier.js";
+import { searchMotionRecipes } from "../patterns/v4Recipes.js";
 
 export type KnowledgeCategory =
   | "usability-principle"
@@ -1009,8 +1010,19 @@ export class KnowledgeStore {
     const candidates = this.fetchCandidates(params);
     const emb = customEmbedder ? await customEmbedder(params.query) : await generateEmbedding(params.query);
     const scored = this.scoreCandidatesHybrid(candidates, params.query, emb.vector, emb.modelId, params);
+    const matchedRecipes = scored.abstained
+      ? []
+      : searchMotionRecipes(params.query, 3).map((r) => ({
+          id: r.id,
+          title: r.title,
+          category: r.category,
+          dependencies: r.dependencies,
+          license: r.license,
+          accessibilityFallback: r.accessibilityFallback,
+        }));
     return {
       ...scored,
+      matchedRecipes,
       activeEmbeddingModel: emb.modelId,
       activeEmbeddingDim: emb.dimensions,
       embeddingProvider: emb.provider ?? "custom",
