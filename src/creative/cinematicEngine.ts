@@ -152,9 +152,19 @@ export function directCinematicExperience(params: {
     generationMode: "deterministic-fallback" as const,
     hostReasoningBrief: {
       role: "Primary Creative Director (Host AI)",
-      instruction: `Replace or refine this deterministic baseline using host AI reasoning for "${brand}". Avoid generic dark-mode/bento defaults unless justified by the worldBible.`,
+      instruction: `Replace or refine this deterministic baseline using host AI reasoning for "${brand}". Produce a brief-specific, variable-length storyboard (not forced to 3 scenes) and scene-linked asset manifest. Avoid generic dark-mode/bento defaults unless justified by the worldBible.`,
       brief: params.brief,
-      requiredOutputs: ["originalWorldBible", "sceneBySceneStoryboard", "visualCritiqueCriteria"],
+      requiredOutputs: [
+        "originalWorldBible (concept, emotionalProgression, motifs, materialSystem, lightingDirection, typographyIdentity)",
+        "variableLengthStoryboard (array of 2..N scenes tailored to the brief narrative)",
+        "sceneSpecificRenderingDecisions (respecting explicit negative constraints)",
+        "sceneLinkedAssetManifest (dimensions, aspectRatio, format, compression, loadingPriority, licenseStatus)",
+      ],
+      submissionContract: {
+        step1: "Call create_host_reasoning_task with taskType='creative-direction' and this brief.",
+        step2: "Generate the original direction matching requiredOutputs using host AI reasoning.",
+        step3: "Call submit_host_reasoning_result with taskId and your structured JSON (stored as submitted_unverified).",
+      },
     },
     worldBible,
     renderingDecision: rendering,
