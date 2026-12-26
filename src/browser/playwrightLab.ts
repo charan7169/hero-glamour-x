@@ -282,23 +282,30 @@ export async function runPlaywrightInspection(params: {
       return { overflow, smallTargets };
     });
 
-    // 4. Reduced-motion verification: measure actual computed animation/transition change
+    // 4. Reduced-motion verification: measure actual computed animation/transition change across animated targets
     const beforeReduced = await page.evaluate(() => {
-      const els = Array.from(document.querySelectorAll("[data-animate], .line-inner, h1, a, button"));
+      const els = Array.from(
+        document.querySelectorAll("[data-scroll-target], [data-animate], .line-inner, canvas, h1, a, button, main section, main div, [style*='transform'], [class*='record'], [class*='box'], [id]")
+      ).slice(0, 40);
       return els.map((el) => {
         const cs = getComputedStyle(el);
-        return `${cs.animationDuration}|${cs.transitionDuration}|${cs.animationName}`;
+        return `${cs.animationDuration}|${cs.transitionDuration}|${cs.animationName}|${cs.transitionProperty}`;
       });
     });
     await page.emulateMedia({ reducedMotion: "reduce" });
+    await page.evaluate(async () => {
+      await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
+    });
     await page.waitForTimeout(120);
     const reducedMotionBehaviorChanged = await page.evaluate((prev) => {
       const matches = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
       if (!matches) return false;
-      const els = Array.from(document.querySelectorAll("[data-animate], .line-inner, h1, a, button"));
+      const els = Array.from(
+        document.querySelectorAll("[data-scroll-target], [data-animate], .line-inner, canvas, h1, a, button, main section, main div, [style*='transform'], [class*='record'], [class*='box'], [id]")
+      ).slice(0, 40);
       const after = els.map((el) => {
         const cs = getComputedStyle(el);
-        return `${cs.animationDuration}|${cs.transitionDuration}|${cs.animationName}`;
+        return `${cs.animationDuration}|${cs.transitionDuration}|${cs.animationName}|${cs.transitionProperty}`;
       });
       return after.some((val, idx) => val !== prev[idx]) || document.documentElement.hasAttribute("data-reduced-motion");
     }, beforeReduced);
