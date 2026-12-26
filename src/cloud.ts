@@ -668,4 +668,10 @@ const server = http.createServer(async (req, res) => {
 
 server.listen(PORT, "0.0.0.0", () => {
   console.log(`universal-uiux-mcp cloud server listening on 0.0.0.0:${PORT}`);
+  getSharedOAuthProvider()
+    .hydrateFromSupabase()
+    .then((n) => {
+      if (n > 0) console.log(`Hydrated ${n} OAuth token(s) from Supabase.`);
+    })
+    .catch(() => {});
 });

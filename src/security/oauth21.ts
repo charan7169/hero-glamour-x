@@ -2,6 +2,7 @@ import crypto from "node:crypto";
 import http from "node:http";
 import { KnowledgeStore } from "../knowledge/store.js";
 import { ssrfSafeFetch } from "./guard.js";
+import { isSupabaseConfigured, upsertSupabaseRow, fetchSupabaseRows } from "../knowledge/supabaseSync.js";
 
 export interface OAuthClientRecord {
   clientId: string;
@@ -487,6 +488,37 @@ export class OAuth21Provider {
       scope: params.scope,
     });
 
+    if (isSupabaseConfigured()) {
+      const accessExp = Date.now() + accessTtlSec * 1000;
+      const refreshExp = Date.now() + refreshTtlMs;
+      void upsertSupabaseRow("oauth_tokens", {
+        token_hash: accessHash,
+        token_type: "access",
+        client_id: params.clientId,
+        resource: params.resource,
+        scope: params.scope,
+        subject: params.subject,
+        allowed_project_id: params.allowedProjectId,
+        paired_hash: refreshHash,
+        expires_at: accessExp,
+        revoked: 0,
+        created_at: now,
+      }, "token_hash");
+      void upsertSupabaseRow("oauth_tokens", {
+        token_hash: refreshHash,
+        token_type: "refresh",
+        client_id: params.clientId,
+        resource: params.resource,
+        scope: params.scope,
+        subject: params.subject,
+        allowed_project_id: params.allowedProjectId,
+        paired_hash: accessHash,
+        expires_at: refreshExp,
+        revoked: 0,
+        created_at: now,
+      }, "token_hash");
+    }
+
     return {
       access_token: accessToken,
       token_type: "Bearer",
@@ -495,6 +527,41 @@ export class OAuth21Provider {
       scope: params.scope,
       resource: params.resource,
     };
+  }
+
+  public async hydrateFromSupabase(): Promise<number> {
+    if (!isSupabaseConfigured()) return 0;
+    let restored = 0;
+    const rows = await fetchSupabaseRows<Record<string, unknown>>(
+      "oauth_tokens",
+      "select=*&revoked=eq.0"
+    );
+    const stmt = this.store.getRawDb().prepare(`
+      INSERT INTO oauth_tokens (token_hash, token_type, client_id, resource, scope, subject, allowed_project_id, paired_hash, expires_at, revoked, created_at)
+      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+      ON CONFLICT(token_hash) DO UPDATE SET revoked=excluded.revoked, expires_at=excluded.expires_at
+    `);
+    for (const r of rows) {
+      try {
+        stmt.run(
+          String(r.token_hash),
+          String(r.token_type),
+          String(r.client_id),
+          String(r.resource),
+          String(r.scope),
+          String(r.subject),
+          r.allowed_project_id ? String(r.allowed_project_id) : null,
+          r.paired_hash ? String(r.paired_hash) : null,
+          Number(r.expires_at),
+          Number(r.revoked ?? 0),
+          String(r.created_at || new Date().toISOString())
+        );
+        restored += 1;
+      } catch {
+        // skip malformed row
+      }
+    }
+    return restored;
   }
 
   public revokeToken(token: string): boolean {
