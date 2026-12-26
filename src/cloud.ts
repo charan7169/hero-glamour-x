@@ -25,6 +25,7 @@ import {
 } from "./security/guard.js";
 import { extractBearerToken, AuthContext } from "./security/oauth21.js";
 import { GENERATOR_LIMITS } from "./videoPipeline.js";
+import { CognitiveMemoryEngine } from "./knowledge/cognitiveMemory.js";
 import {
   buildOpenApiFromRegistry,
   executeRegisteredTool,
@@ -672,6 +673,12 @@ server.listen(PORT, "0.0.0.0", () => {
     .hydrateFromSupabase()
     .then((n) => {
       if (n > 0) console.log(`Hydrated ${n} OAuth token(s) from Supabase.`);
+    })
+    .catch(() => {});
+  new CognitiveMemoryEngine(getSharedKnowledgeStore())
+    .hydrateFromSupabase()
+    .then((n) => {
+      if (n > 0) console.log(`Hydrated ${n} cognitive memory record(s) from Supabase.`);
     })
     .catch(() => {});
 });

@@ -47,7 +47,7 @@ export async function testSupabaseConnection(): Promise<{
 }
 
 export async function upsertSupabaseRow(
-  table: "knowledge_items" | "oauth_tokens" | "oauth_clients" | "command_jobs" | "audit_logs",
+  table: "knowledge_items" | "oauth_tokens" | "oauth_clients" | "command_jobs" | "audit_logs" | "cognitive_memories" | "user_preferences",
   row: Record<string, unknown>,
   onConflict?: string
 ): Promise<boolean> {
@@ -67,7 +67,7 @@ export async function upsertSupabaseRow(
 }
 
 export async function fetchSupabaseRows<T = Record<string, unknown>>(
-  table: "knowledge_items" | "oauth_tokens" | "oauth_clients" | "command_jobs" | "audit_logs",
+  table: "knowledge_items" | "oauth_tokens" | "oauth_clients" | "command_jobs" | "audit_logs" | "cognitive_memories" | "user_preferences",
   query = "select=*"
 ): Promise<T[]> {
   const cfg = getSupabaseConfig();

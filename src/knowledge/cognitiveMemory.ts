@@ -1,7 +1,7 @@
 import crypto from "node:crypto";
 import { KnowledgeStore } from "./store.js";
 import { classifyDomainIntent } from "./domainClassifier.js";
-import { isSupabaseConfigured } from "./supabaseSync.js";
+import { isSupabaseConfigured, upsertSupabaseRow, fetchSupabaseRows } from "./supabaseSync.js";
 import { V4_MOTION_RECIPES } from "../patterns/v4Recipes.js";
 
 export type MemoryLayer = "semantic" | "episodic" | "procedural" | "preference" | "negative";
@@ -71,7 +71,52 @@ export class CognitiveMemoryEngine {
       domain: rec.domain,
       outcome: rec.outcome,
     });
+    if (isSupabaseConfigured()) {
+      void upsertSupabaseRow("cognitive_memories", {
+        id: rec.id,
+        layer: rec.layer,
+        project_id: rec.projectId,
+        domain: rec.domain,
+        title: rec.title,
+        content: rec.content,
+        evidence: rec.evidence,
+        outcome: rec.outcome,
+        confidence: rec.confidence,
+        created_at: rec.createdAt,
+      }, "id");
+    }
     return rec;
+  }
+
+  public async hydrateFromSupabase(): Promise<number> {
+    if (!isSupabaseConfigured()) return 0;
+    const rows = await fetchSupabaseRows<Record<string, unknown>>("cognitive_memories", "select=*");
+    let restored = 0;
+    const stmt = this.store.getRawDb().prepare(`
+      INSERT INTO cognitive_memories (id, layer, project_id, domain, title, content, evidence, outcome, confidence, created_at)
+      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+      ON CONFLICT(id) DO NOTHING
+    `);
+    for (const r of rows) {
+      try {
+        stmt.run(
+          String(r.id),
+          String(r.layer),
+          r.project_id ? String(r.project_id) : null,
+          String(r.domain),
+          String(r.title),
+          String(r.content),
+          String(r.evidence),
+          String(r.outcome),
+          Number(r.confidence),
+          String(r.created_at || new Date().toISOString())
+        );
+        restored += 1;
+      } catch {
+        // skip malformed row
+      }
+    }
+    return restored;
   }
 
   public recordReflection(params: {
