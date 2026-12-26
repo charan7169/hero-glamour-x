@@ -1010,18 +1010,19 @@ export class KnowledgeStore {
     const candidates = this.fetchCandidates(params);
     const emb = customEmbedder ? await customEmbedder(params.query) : await generateEmbedding(params.query);
     const scored = this.scoreCandidatesHybrid(candidates, params.query, emb.vector, emb.modelId, params);
-    const matchedRecipes = scored.abstained
-      ? []
-      : searchMotionRecipes(params.query, 3).map((r) => ({
-          id: r.id,
-          title: r.title,
-          category: r.category,
-          dependencies: r.dependencies,
-          license: r.license,
-          accessibilityFallback: r.accessibilityFallback,
-        }));
+    const matchedRecipes = searchMotionRecipes(params.query, 3).map((r) => ({
+      id: r.id,
+      title: r.title,
+      category: r.category,
+      dependencies: r.dependencies,
+      license: r.license,
+      accessibilityFallback: r.accessibilityFallback,
+    }));
+    const finalAbstained = scored.abstained && matchedRecipes.length === 0;
     return {
       ...scored,
+      abstained: finalAbstained,
+      reason: finalAbstained ? scored.reason : null,
       matchedRecipes,
       activeEmbeddingModel: emb.modelId,
       activeEmbeddingDim: emb.dimensions,
