@@ -9,6 +9,16 @@ test("V5.1 Rendering Decision Engine chooses appropriate lightweight vs WebGL te
   assert.equal(selectRenderingTechnology("96-frame image sequence product spin").selected, "image-sequence");
   assert.equal(selectRenderingTechnology("motorcycle scroll-video promo film").selected, "video-assisted");
   assert.equal(selectRenderingTechnology("Three.js WebGL camera flight with GLSL shader").selected, "threejs-webgl");
+  // CIN-FIX-001: negation-aware rendering selection
+  assert.equal(
+    selectRenderingTechnology("A coastal salt-making heritage museum. Visitors disperse crystalline silhouettes into particles and reconstruct them; no 3D models. Quiet documentary, accessible touch.").selected,
+    "canvas-2d"
+  );
+  // CIN-FIX-002: time-lapse / prerecorded footage detection
+  assert.equal(
+    selectRenderingTechnology("Botanical research exhibition with a cinematic prerecorded time-lapse of seed germination and readable scientific captions.").selected,
+    "video-assisted"
+  );
 });
 
 test("V5.1 directCinematicExperience produces worldBible, storyboard, and assetManifest", () => {

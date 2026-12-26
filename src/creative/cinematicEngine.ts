@@ -20,20 +20,28 @@ export interface RenderingDecision {
 
 export function selectRenderingTechnology(brief: string): RenderingDecision {
   const q = brief.toLowerCase();
-  if (/\b(3d|webgl|three\.?js|gltf|glb|camera\s*flight|spline|shader|glsl|exploded\s*3d)\b/.test(q)) {
+
+  // CIN-FIX-001: Detect explicit negative constraints so prohibited tech is never selected
+  const forbidWebgl = /\b(no|without|avoid|not|exclude|disable)\s+(3d|webgl|three\.?js|gltf|glb|shaders?|3d\s+models?)\b/.test(q);
+  const forbidVideo = /\b(no|without|avoid|not|exclude)\s+(video|footage|film|time-?lapse)\b/.test(q);
+  const forbidCanvas = /\b(no|without|avoid|not|exclude)\s+(canvas|particles?)\b/.test(q);
+
+  if (!forbidWebgl && /\b(3d|webgl|three\.?js|gltf|glb|camera\s*flight|spline|shader|glsl|exploded\s*3d)\b/.test(q)) {
     return {
       selected: "threejs-webgl",
-      rationale: "Brief explicitly requires real-time 3D geometry, camera paths, or GLSL shader transitions.",
+      rationale: "Brief requires real-time 3D geometry, camera paths, or GLSL shader transitions without prohibiting WebGL/3D.",
       simplerAlternativeConsidered: "Canvas 2D / CSS transforms (insufficient for true 3D perspective and custom shaders).",
       computationalCost: "high",
       mobileStrategy: "Cap DPR at 1.75, lazy-load geometry, suspend rAF offscreen, and provide static poster fallback.",
       reducedMotionFallback: "Pin camera to hero keyframe and replace continuous motion with crisp opacity crossfades.",
     };
   }
-  if (/\b(particle|grain|dispersion|reassembly|silhouette|waveform)\b/.test(q)) {
+  if (!forbidCanvas && /\b(particle|particles|grain|dispersion|reassembly|silhouette|waveform)\b/.test(q)) {
     return {
       selected: "canvas-2d",
-      rationale: "Particle dispersion and waveforms achieve high visual impact with much lower GPU overhead than full WebGL.",
+      rationale: forbidWebgl
+        ? "WebGL/3D explicitly excluded by brief; Canvas 2D delivers interactive particle dispersion and reassembly cleanly."
+        : "Particle dispersion and waveforms achieve high visual impact with much lower GPU overhead than full WebGL.",
       simplerAlternativeConsidered: "SVG/DOM nodes (degrades rapidly past ~150 animated particles).",
       computationalCost: "medium",
       mobileStrategy: "Scale particle count by viewport width and cap DPR at 2.0.",
@@ -50,14 +58,15 @@ export function selectRenderingTechnology(brief: string): RenderingDecision {
       reducedMotionFallback: "Display keyframe 0 statically with accessible chapter text.",
     };
   }
-  if (/\b(video|promo\s*film|track\s*launch|scroll-video|cinematic\s*film)\b/.test(q)) {
+  // CIN-FIX-002: Recognize time-lapse, prerecorded footage, documentary footage, film sequences
+  if (!forbidVideo && /\b(video|time-?lapse|prerecorded|pre-recorded|footage|film\s*sequence|promo\s*film|track\s*launch|scroll-video|cinematic\s*film)\b/.test(q)) {
     return {
       selected: "video-assisted",
-      rationale: "Pre-rendered H.264 yuv420p footage delivers authentic live-action cinematography at low runtime GPU cost.",
-      simplerAlternativeConsidered: "Three.js real-time scene (unnecessarily expensive for live-action brand storytelling).",
+      rationale: "Pre-rendered video / time-lapse footage delivers authentic cinematography with accessible captions and controls at low GPU cost.",
+      simplerAlternativeConsidered: "Three.js real-time scene (unnecessarily expensive for prerecorded or time-lapse footage).",
       computationalCost: "low",
-      mobileStrategy: "Provide 16:9 desktop and 9:16 portrait crops with -movflags +faststart and poster image.",
-      reducedMotionFallback: "Show high-resolution poster frames per chapter with manual play option.",
+      mobileStrategy: "Provide H.264 yuv420p MP4 with -movflags +faststart, poster image, VTT captions, and manual play/pause.",
+      reducedMotionFallback: "Show high-resolution poster frames per chapter with accessible transcript/captions.",
     };
   }
   return {
