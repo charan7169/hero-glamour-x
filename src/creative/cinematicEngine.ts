@@ -140,6 +140,13 @@ export function directCinematicExperience(params: {
 
   return {
     detectedDomain: signal.domain,
+    generationMode: "deterministic-fallback" as const,
+    hostReasoningBrief: {
+      role: "Primary Creative Director (Host AI)",
+      instruction: `Replace or refine this deterministic baseline using host AI reasoning for "${brand}". Avoid generic dark-mode/bento defaults unless justified by the worldBible.`,
+      brief: params.brief,
+      requiredOutputs: ["originalWorldBible", "sceneBySceneStoryboard", "visualCritiqueCriteria"],
+    },
     worldBible,
     renderingDecision: rendering,
     storyboard,
