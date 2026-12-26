@@ -2,6 +2,7 @@ import crypto from "node:crypto";
 import { KnowledgeStore } from "./store.js";
 import { classifyDomainIntent } from "./domainClassifier.js";
 import { isSupabaseConfigured } from "./supabaseSync.js";
+import { V4_MOTION_RECIPES } from "../patterns/v4Recipes.js";
 
 export type MemoryLayer = "semantic" | "episodic" | "procedural" | "preference" | "negative";
 
@@ -191,11 +192,18 @@ export class CognitiveMemoryEngine {
     const memCounts = db
       .prepare("SELECT layer, COUNT(*) as c FROM cognitive_memories GROUP BY layer")
       .all() as Array<{ layer: string; c: number }>;
+    let prefCount = 0;
+    try {
+      prefCount = Number((db.prepare("SELECT COUNT(*) as c FROM user_preferences").get() as { c: number }).c);
+    } catch {
+      prefCount = 0;
+    }
+
     const byLayer: Record<string, number> = {
       semantic: kbTotal,
       episodic: 0,
-      procedural: 0,
-      preference: 0,
+      procedural: V4_MOTION_RECIPES.length,
+      preference: prefCount,
       negative: 0,
     };
     for (const row of memCounts) {
