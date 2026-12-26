@@ -9,6 +9,7 @@ import {
   getActiveEmbeddingConfig,
   chunkDocument,
 } from "./embeddings.js";
+import { classifyDomainIntent, computeDomainRelevance } from "./domainClassifier.js";
 
 export type KnowledgeCategory =
   | "usability-principle"
@@ -879,16 +880,31 @@ export class KnowledgeStore {
     queryEmb: Float32Array,
     queryModelId: string,
     params: { topK?: number; projectId?: string | null; minRelevanceThreshold?: number }
-  ): { abstained: boolean; reason: string | null; hits: RetrievalHit[]; skippedIncompatibleModels: number } {
+  ): {
+    abstained: boolean;
+    reason: string | null;
+    hits: RetrievalHit[];
+    skippedIncompatibleModels: number;
+    detectedDomain?: string;
+    domainConfidence?: number;
+    originalQuery?: string;
+    expandedQuery?: string;
+  } {
     if (candidates.length === 0) {
       return { abstained: true, reason: "No knowledge items matched metadata filters.", hits: [], skippedIncompatibleModels: 0 };
     }
+
+    const domainSignal = classifyDomainIntent(query);
+    const expandedQuery =
+      domainSignal.expansionTerms.length > 0
+        ? `${query} ${domainSignal.expansionTerms.join(" ")}`
+        : query;
 
     const topK = Math.max(1, Math.min(25, params.topK ?? 6));
     const minRel = params.minRelevanceThreshold ?? 0.14;
 
     const ftsRankMap = new Map<string, number>();
-    const ftsQuery = sanitizeFtsQuery(query);
+    const ftsQuery = sanitizeFtsQuery(expandedQuery);
     if (ftsQuery) {
       const ftsRows = this.db
         .prepare("SELECT scoped_id, bm25(knowledge_fts) as bm FROM knowledge_fts WHERE knowledge_fts MATCH ? ORDER BY bm ASC LIMIT 50")
@@ -908,10 +924,13 @@ export class KnowledgeStore {
       const compatible = itemDim === queryEmb.length;
       if (!compatible) skippedIncompatibleModels += 1;
       const semantic = compatible ? cosineSimilarity(queryEmb, itemEmb) : 0;
+      const item = this.rowToItem(row);
+      const domainScore = computeDomainRelevance(domainSignal, item.tags, item.title, item.id);
       return {
         scopedId: String(row.scoped_id),
-        item: this.rowToItem(row),
+        item,
         semantic,
+        domainScore,
         compatible,
       };
     });
@@ -928,23 +947,23 @@ export class KnowledgeStore {
         : minRel;
     const k = 60;
     const fused: RetrievalHit[] = semanticScored
-      .filter((entry) => ftsRankMap.has(entry.scopedId) || (entry.compatible && entry.semantic >= effectiveMinRel))
-      .map(({ scopedId, item, semantic, compatible }) => {
+      .filter((entry) => ftsRankMap.has(entry.scopedId) || entry.domainScore >= 0.4 || (entry.compatible && entry.semantic >= effectiveMinRel))
+      .map(({ scopedId, item, semantic, domainScore, compatible }) => {
         const kwRank = ftsRankMap.get(scopedId) ?? null;
         const semRank = semanticRankMap.get(scopedId) ?? 999;
         const rrf = (kwRank ? 1.25 / (k + kwRank) : 0) + (compatible ? 1.0 / (k + semRank) : 0);
         const authorityBoost = 0.8 + 0.2 * (item.credibilityScore * item.confidence);
         const projectBoost = params.projectId && item.projectId === params.projectId ? 1.15 : 1.0;
-        const score = Number((rrf * authorityBoost * projectBoost + Math.max(0, semantic) * 0.05).toFixed(6));
+        // Domain-aware reranking so specific project intent outweighs generic terms like "booking" or "showcase"
+        const domainBoost = domainScore * 0.08 * (domainSignal.confidence || 1);
+        const score = Number((rrf * authorityBoost * projectBoost + Math.max(0, semantic) * 0.05 + domainBoost).toFixed(6));
 
         return {
           item,
           score,
           keywordRank: kwRank,
           semanticScore: Number(semantic.toFixed(4)),
-          matchReason: kwRank
-            ? `Hybrid match (FTS5 rank #${kwRank}, semantic ${semantic.toFixed(3)}, queryModel=${queryModelId})`
-            : `Semantic match (cosine ${semantic.toFixed(3)}, queryModel=${queryModelId})`,
+          matchReason: `Hybrid match (FTS5=${kwRank ? `#${kwRank}` : "none"}, semantic=${semantic.toFixed(3)}, domain=${domainSignal.domain}:${domainScore.toFixed(2)}, queryModel=${queryModelId})`,
         };
       });
 
@@ -954,6 +973,10 @@ export class KnowledgeStore {
         reason: `No knowledge item met minimum relevance threshold (${minRel}) or keyword match for query "${query}".`,
         hits: [],
         skippedIncompatibleModels,
+        detectedDomain: domainSignal.domain,
+        domainConfidence: domainSignal.confidence,
+        originalQuery: query,
+        expandedQuery,
       };
     }
 
@@ -962,6 +985,10 @@ export class KnowledgeStore {
       reason: null,
       hits: fused.sort((a, b) => b.score - a.score).slice(0, topK),
       skippedIncompatibleModels,
+      detectedDomain: domainSignal.domain,
+      domainConfidence: domainSignal.confidence,
+      originalQuery: query,
+      expandedQuery,
     };
   }
 
