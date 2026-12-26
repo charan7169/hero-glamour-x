@@ -9,6 +9,7 @@ import {
   getSharedKnowledgeStore,
   getSharedPatternLibrary,
   getSharedPreferenceStore,
+  getSharedOAuthProvider,
 } from "./serverFactory.js";
 import { DESIGN_MODES, DesignModeId, buildDesignSystemSpec } from "./modes.js";
 import { generateScaffold } from "./scaffolds.js";
@@ -27,6 +28,7 @@ import {
   resolveCorsOrigin,
   getClientIp,
 } from "./security/guard.js";
+import { extractBearerToken, AuthContext } from "./security/oauth21.js";
 import { generatePixazoAssetWithFallback, generateLtxVideo } from "./pixazo.js";
 import { GENERATOR_LIMITS, buildPromoStoryboard, buildFfmpegCommands } from "./videoPipeline.js";
 import { selectWebsiteTemplate } from "./templates.js";
@@ -50,7 +52,7 @@ function sendJson(req: http.IncomingMessage, res: http.ServerResponse, status: n
   res.end(JSON.stringify(data, null, 2));
 }
 
-async function readJsonBody(req: http.IncomingMessage): Promise<any> {
+async function readRawBody(req: http.IncomingMessage): Promise<{ raw: string; contentType: string }> {
   const chunks: Buffer[] = [];
   let totalBytes = 0;
   for await (const chunk of req) {
@@ -61,9 +63,38 @@ async function readJsonBody(req: http.IncomingMessage): Promise<any> {
     }
     chunks.push(buf);
   }
-  const raw = Buffer.concat(chunks).toString("utf-8").trim();
+  return {
+    raw: Buffer.concat(chunks).toString("utf-8").trim(),
+    contentType: String(req.headers["content-type"] || "").toLowerCase(),
+  };
+}
+
+async function readFormOrJsonBody(req: http.IncomingMessage): Promise<Record<string, any>> {
+  const { raw, contentType } = await readRawBody(req);
   if (!raw) return {};
+  if (contentType.includes("application/x-www-form-urlencoded")) {
+    return Object.fromEntries(new URLSearchParams(raw).entries());
+  }
   return JSON.parse(raw);
+}
+
+function authenticateRequest(req: http.IncomingMessage, baseUrl: string): AuthContext {
+  const oauth = getSharedOAuthProvider();
+  const bearer = extractBearerToken(req);
+  if (bearer && bearer.startsWith("mcp_at_")) {
+    return oauth.verifyAccessToken(bearer, baseUrl);
+  }
+  const apiRes = verifyBearerOrApiKey(req);
+  if (!apiRes.authorized) {
+    return { authorized: false, statusCode: apiRes.statusCode || 401, reason: apiRes.reason };
+  }
+  return {
+    authorized: true,
+    authType: "api-key",
+    subject: "api-key-client",
+    allowedProjectId: null,
+    scopes: ["mcp:read", "mcp:write", "mcp:admin"],
+  };
 }
 
 function buildOpenApiSpec(baseUrl: string) {
@@ -402,24 +433,204 @@ const server = http.createServer(async (req, res) => {
   const proto = (req.headers["x-forwarded-proto"] as string) || "http";
   const baseUrl = `${proto}://${req.headers.host || `localhost:${PORT}`}`;
 
-  // Fail-closed authentication for /mcp, /api/*, and /dashboard
-  if (url.pathname === "/mcp" || url.pathname.startsWith("/api/") || url.pathname === "/dashboard") {
-    const auth = verifyBearerOrApiKey(req);
-    if (!auth.authorized) {
-      sendJson(req, res, auth.statusCode || 401, { error: auth.reason });
-      return;
-    }
-  }
+  const oauth = getSharedOAuthProvider();
 
   try {
+    // --- OAuth 2.1 Discovery, PRM, DCR, Authorize (PKCE S256), Token & Revoke ---
+    if (
+      (url.pathname === "/.well-known/oauth-protected-resource" ||
+        url.pathname === "/.well-known/oauth-protected-resource/mcp") &&
+      req.method === "GET"
+    ) {
+      sendJson(req, res, 200, oauth.getProtectedResourceMetadata(baseUrl));
+      return;
+    }
+
+    if (
+      (url.pathname === "/.well-known/oauth-authorization-server" ||
+        url.pathname === "/.well-known/openid-configuration") &&
+      req.method === "GET"
+    ) {
+      sendJson(req, res, 200, oauth.getAuthorizationServerMetadata(baseUrl));
+      return;
+    }
+
+    if (url.pathname === "/oauth/register" && req.method === "POST") {
+      try {
+        const body = await readFormOrJsonBody(req);
+        const registered = oauth.registerClient(body);
+        sendJson(req, res, 201, registered);
+      } catch (err: any) {
+        sendJson(req, res, 400, { error: "invalid_client_metadata", error_description: err?.message });
+      }
+      return;
+    }
+
+    if (url.pathname === "/oauth/authorize" && req.method === "GET") {
+      const clientId = url.searchParams.get("client_id") || "";
+      const redirectUri = url.searchParams.get("redirect_uri") || "";
+      const responseType = url.searchParams.get("response_type") || "";
+      const codeChallenge = url.searchParams.get("code_challenge") || "";
+      const codeChallengeMethod = url.searchParams.get("code_challenge_method") || "";
+      const scope = url.searchParams.get("scope") || "mcp:read mcp:write";
+      const state = url.searchParams.get("state") || "";
+      const resource = url.searchParams.get("resource") || undefined;
+
+      const client = await oauth.resolveClient(clientId);
+      if (!client || !client.redirectUris.includes(redirectUri)) {
+        sendJson(req, res, 400, { error: "invalid_client", error_description: "Unknown client_id or unregistered redirect_uri." });
+        return;
+      }
+      if (responseType !== "code" || codeChallengeMethod !== "S256" || !codeChallenge) {
+        sendJson(req, res, 400, { error: "invalid_request", error_description: "OAuth 2.1 requires response_type=code and PKCE S256." });
+        return;
+      }
+      const validatedResource = oauth.validateResourceIndicator(resource, baseUrl);
+      res.writeHead(200, { "Content-Type": "text/html; charset=utf-8" });
+      res.end(
+        oauth.renderAuthorizePage({
+          clientName: client.clientName,
+          clientId,
+          redirectUri,
+          scope,
+          state,
+          codeChallenge,
+          codeChallengeMethod,
+          resource: validatedResource,
+        })
+      );
+      return;
+    }
+
+    if (url.pathname === "/oauth/authorize" && req.method === "POST") {
+      const body = await readFormOrJsonBody(req);
+      const clientId = String(body.client_id || "");
+      const redirectUri = String(body.redirect_uri || "");
+      const codeChallenge = String(body.code_challenge || "");
+      const codeChallengeMethod = String(body.code_challenge_method || "");
+      const scope = String(body.scope || "mcp:read mcp:write");
+      const state = String(body.state || "");
+      const resource = body.resource ? String(body.resource) : undefined;
+      const passphrase = String(body.passphrase || "");
+      const subject = String(body.subject || "owner").trim().slice(0, 64) || "owner";
+      const projectId = String(body.project_id || "").trim() || null;
+
+      const client = await oauth.resolveClient(clientId);
+      if (!client || !client.redirectUris.includes(redirectUri)) {
+        sendJson(req, res, 400, { error: "invalid_client", error_description: "Invalid client_id or redirect_uri." });
+        return;
+      }
+      const validatedResource = oauth.validateResourceIndicator(resource, baseUrl);
+      if (!oauth.verifyPassphrase(passphrase)) {
+        res.writeHead(401, { "Content-Type": "text/html; charset=utf-8" });
+        res.end(
+          oauth.renderAuthorizePage({
+            clientName: client.clientName,
+            clientId,
+            redirectUri,
+            scope,
+            state,
+            codeChallenge,
+            codeChallengeMethod,
+            resource: validatedResource,
+            error: "Invalid Server Access Passphrase (MCP_AUTH_TOKEN).",
+          })
+        );
+        return;
+      }
+
+      const code = oauth.issueAuthorizationCode({
+        clientId,
+        redirectUri,
+        codeChallenge,
+        codeChallengeMethod,
+        resource: validatedResource,
+        scope,
+        subject,
+        allowedProjectId: projectId,
+      });
+
+      const redir = new URL(redirectUri);
+      redir.searchParams.set("code", code);
+      if (state) redir.searchParams.set("state", state);
+      res.writeHead(302, { Location: redir.toString() });
+      res.end();
+      return;
+    }
+
+    if (url.pathname === "/oauth/token" && req.method === "POST") {
+      try {
+        const body = await readFormOrJsonBody(req);
+        let clientId = body.client_id ? String(body.client_id) : "";
+        const basic = req.headers.authorization || "";
+        if (!clientId && basic.startsWith("Basic ")) {
+          const decoded = Buffer.from(basic.slice(6), "base64").toString("utf-8");
+          const sep = decoded.indexOf(":");
+          if (sep > 0) clientId = decoded.slice(0, sep);
+        }
+
+        const grantType = String(body.grant_type || "");
+        if (grantType === "authorization_code") {
+          const tokens = oauth.exchangeAuthorizationCode({
+            code: String(body.code || ""),
+            clientId,
+            redirectUri: String(body.redirect_uri || ""),
+            codeVerifier: String(body.code_verifier || ""),
+            resource: body.resource ? String(body.resource) : undefined,
+            baseUrl,
+          });
+          sendJson(req, res, 200, tokens);
+          return;
+        }
+        if (grantType === "refresh_token") {
+          const tokens = oauth.rotateRefreshToken({
+            refreshToken: String(body.refresh_token || ""),
+            clientId: clientId || undefined,
+          });
+          sendJson(req, res, 200, tokens);
+          return;
+        }
+        sendJson(req, res, 400, { error: "unsupported_grant_type" });
+      } catch (err: any) {
+        sendJson(req, res, 400, { error: "invalid_grant", error_description: err?.message });
+      }
+      return;
+    }
+
+    if (url.pathname === "/oauth/revoke" && req.method === "POST") {
+      const body = await readFormOrJsonBody(req);
+      if (body.token) oauth.revokeToken(String(body.token));
+      sendJson(req, res, 200, { revoked: true });
+      return;
+    }
+
+    // --- Protected MCP, API & Dashboard Authentication ---
+    let authCtx: AuthContext | null = null;
+    if (url.pathname === "/mcp" || url.pathname.startsWith("/api/") || url.pathname === "/dashboard") {
+      authCtx = authenticateRequest(req, baseUrl);
+      if (!authCtx.authorized) {
+        if (url.pathname === "/mcp") {
+          res.setHeader("WWW-Authenticate", oauth.buildWwwAuthenticateHeader(baseUrl, "invalid_token"));
+        }
+        sendJson(req, res, authCtx.statusCode || 401, {
+          error: "unauthorized",
+          error_description: authCtx.reason,
+        });
+        return;
+      }
+    }
+
     if (url.pathname === "/health") {
       sendJson(req, res, 200, { ok: true, service: "universal-uiux-mcp", version: "2.4.0", mcpEndpoint: `${baseUrl}/mcp` });
       return;
     }
 
     if (url.pathname === "/mcp") {
-      const body = req.method === "POST" ? await readJsonBody(req) : undefined;
-      const mcp = createMcpServer();
+      const body = req.method === "POST" ? await readFormOrJsonBody(req) : undefined;
+      const mcp = createMcpServer({
+        callerProjectId: authCtx?.allowedProjectId ?? null,
+        actor: authCtx?.subject ?? "authenticated-client",
+      });
       const transport = new StreamableHTTPServerTransport({ sessionIdGenerator: undefined });
       res.on("close", () => {
         transport.close().catch(() => {});
@@ -488,7 +699,7 @@ const server = http.createServer(async (req, res) => {
     }
 
     if (req.method === "POST") {
-      const body = await readJsonBody(req);
+      const body = await readFormOrJsonBody(req);
       if (url.pathname === "/api/template") {
         sendJson(req, res, 200, selectWebsiteTemplate(body));
         return;

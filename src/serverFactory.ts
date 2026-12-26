@@ -45,11 +45,18 @@ import {
   generateCreativeDirections,
 } from "./commands/interpreter.js";
 import { WorkflowEngine } from "./commands/workflowEngine.js";
+import { OAuth21Provider } from "./security/oauth21.js";
+
+export interface McpRequestContext {
+  callerProjectId?: string | null;
+  actor?: string;
+}
 
 let sharedStore: KnowledgeStore | null = null;
 let sharedPatterns: PatternLibrary | null = null;
 let sharedPrefs: UserPreferenceStore | null = null;
 let sharedWorkflow: WorkflowEngine | null = null;
+let sharedOAuth: OAuth21Provider | null = null;
 
 export function getSharedKnowledgeStore(): KnowledgeStore {
   if (!sharedStore) {
@@ -83,6 +90,13 @@ export function getSharedWorkflowEngine(): WorkflowEngine {
   return sharedWorkflow;
 }
 
+export function getSharedOAuthProvider(): OAuth21Provider {
+  if (!sharedOAuth) {
+    sharedOAuth = new OAuth21Provider(getSharedKnowledgeStore());
+  }
+  return sharedOAuth;
+}
+
 export const ModeEnum = z.enum([
   "anti-ai-slop",
   "cinematic-scroll",
@@ -90,7 +104,8 @@ export const ModeEnum = z.enum([
   "interactive-3d",
 ]);
 
-export function createMcpServer(): McpServer {
+export function createMcpServer(context?: McpRequestContext): McpServer {
+  const boundProjectId = context?.callerProjectId ?? null;
   const server = new McpServer({
     name: "universal-uiux-mcp",
     version: "1.0.0",
@@ -358,12 +373,14 @@ export function createMcpServer(): McpServer {
     },
     async ({ query, topK, category, epistemicType, projectId, minConfidence }) => {
       const store = getSharedKnowledgeStore();
+      const targetProj = projectId ?? boundProjectId ?? null;
       const res = await store.retrieveHybridWithAbstentionAsync({
         query,
         topK,
         category,
         epistemicType,
-        projectId: projectId ?? null,
+        projectId: targetProj,
+        callerProjectId: boundProjectId,
         minConfidence,
       });
       return { content: [{ type: "text", text: JSON.stringify(res, null, 2) }] };
@@ -410,6 +427,7 @@ export function createMcpServer(): McpServer {
     },
     async (args) => {
       const store = getSharedKnowledgeStore();
+      store.authorizeProjectAccess(args.projectId, boundProjectId);
       const saved = store.upsertProjectProfile(args);
       return { content: [{ type: "text", text: JSON.stringify(saved, null, 2) }] };
     }
@@ -546,7 +564,8 @@ export function createMcpServer(): McpServer {
     },
     async ({ projectId }) => {
       const store = getSharedKnowledgeStore();
-      return { content: [{ type: "text", text: JSON.stringify(store.exportKnowledge(projectId ?? null), null, 2) }] };
+      const targetProj = projectId ?? boundProjectId ?? null;
+      return { content: [{ type: "text", text: JSON.stringify(store.exportKnowledge(targetProj, boundProjectId), null, 2) }] };
     }
   );
 
@@ -852,12 +871,14 @@ export function createMcpServer(): McpServer {
       resumeJobId: z.string().optional(),
     },
     async ({ command, liveFetch, autoApproveVerified, projectId, callerProjectId, prototypeHtml, patternCategory, expectedInteractions, resumeJobId }) => {
+      const effectiveCaller = boundProjectId ?? callerProjectId ?? null;
+      const effectiveProject = projectId ?? boundProjectId ?? null;
       const job = await getSharedWorkflowEngine().executeLearningWorkflow({
         command,
         liveFetch,
         autoApproveVerified,
-        projectId: projectId ?? null,
-        callerProjectId: callerProjectId ?? null,
+        projectId: effectiveProject,
+        callerProjectId: effectiveCaller,
         prototypeHtml,
         patternCategory: patternCategory as PatternCategory | undefined,
         expectedInteractions,
