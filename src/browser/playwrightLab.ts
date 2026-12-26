@@ -35,6 +35,22 @@ export interface BrowserInspectionEvidence {
 }
 
 async function launchBrowser(): Promise<Browser> {
+  // Option 1 (Free Cloud): Remote Chromium via Browserless.io / Playwright WS / CDP endpoint
+  const remoteWs =
+    process.env.BROWSERLESS_WS_ENDPOINT?.trim() ||
+    process.env.CDP_WS_ENDPOINT?.trim() ||
+    process.env.PLAYWRIGHT_WS_ENDPOINT?.trim();
+  if (remoteWs) {
+    try {
+      return remoteWs.includes("/playwright")
+        ? await chromium.connect(remoteWs)
+        : await chromium.connectOverCDP(remoteWs);
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : String(err);
+      throw new Error(`Failed to connect to remote Chromium endpoint: ${msg}`);
+    }
+  }
+
   const customExec = process.env.CHROMIUM_EXECUTABLE_PATH?.trim();
   const candidates = [
     customExec,
@@ -69,7 +85,7 @@ async function launchBrowser(): Promise<Browser> {
 
   const baseMsg = primaryErr instanceof Error ? primaryErr.message : String(primaryErr);
   throw new Error(
-    `Playwright Chromium unavailable on ${process.platform}. Run "npx playwright install chromium" or set CHROMIUM_EXECUTABLE_PATH. Original error: ${baseMsg}`
+    `Playwright Chromium unavailable on ${process.platform}. Set BROWSERLESS_WS_ENDPOINT (free remote Chromium), CHROMIUM_EXECUTABLE_PATH, or run "npx playwright install chromium". Original error: ${baseMsg}`
   );
 }
 
