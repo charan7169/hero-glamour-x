@@ -4,33 +4,50 @@ import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { StreamableHTTPServerTransport } from "@modelcontextprotocol/sdk/server/streamableHttp.js";
-import { createMcpServer } from "./serverFactory.js";
+import { createMcpServer, getSharedKnowledgeStore } from "./serverFactory.js";
 import { DESIGN_MODES, DesignModeId, buildDesignSystemSpec } from "./modes.js";
 import { generateScaffold } from "./scaffolds.js";
 import { auditUiCode } from "./auditor.js";
+import { evaluateUiLayered } from "./evaluation/layeredEvaluator.js";
+import { runRetrievalBenchmark } from "./evolution/pipeline.js";
+import {
+  SlidingWindowRateLimiter,
+  verifyBearerOrApiKey,
+  resolveCorsOrigin,
+} from "./security/guard.js";
 import { generatePixazoAssetWithFallback, generateLtxVideo } from "./pixazo.js";
 import { GENERATOR_LIMITS, buildPromoStoryboard, buildFfmpegCommands } from "./videoPipeline.js";
 import { selectWebsiteTemplate } from "./templates.js";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const PORT = Number(process.env.PORT || 3000);
+const MAX_BODY_BYTES = 1_048_576; // 1 MB hard request payload limit
+const rateLimiter = new SlidingWindowRateLimiter();
 
-function setCors(res: http.ServerResponse) {
-  res.setHeader("Access-Control-Allow-Origin", "*");
+function setCors(req: http.IncomingMessage, res: http.ServerResponse) {
+  const origin = resolveCorsOrigin(req);
+  if (origin) res.setHeader("Access-Control-Allow-Origin", origin);
+  res.setHeader("Vary", "Origin");
   res.setHeader("Access-Control-Allow-Methods", "GET, POST, DELETE, OPTIONS");
-  res.setHeader("Access-Control-Allow-Headers", "Content-Type, Accept, Mcp-Session-Id, Authorization");
+  res.setHeader("Access-Control-Allow-Headers", "Content-Type, Accept, Mcp-Session-Id, Authorization, X-API-Key");
 }
 
-function sendJson(res: http.ServerResponse, status: number, data: unknown) {
-  setCors(res);
+function sendJson(req: http.IncomingMessage, res: http.ServerResponse, status: number, data: unknown) {
+  setCors(req, res);
   res.writeHead(status, { "Content-Type": "application/json; charset=utf-8" });
   res.end(JSON.stringify(data, null, 2));
 }
 
 async function readJsonBody(req: http.IncomingMessage): Promise<any> {
   const chunks: Buffer[] = [];
+  let totalBytes = 0;
   for await (const chunk of req) {
-    chunks.push(Buffer.isBuffer(chunk) ? chunk : Buffer.from(chunk));
+    const buf = Buffer.isBuffer(chunk) ? chunk : Buffer.from(chunk);
+    totalBytes += buf.length;
+    if (totalBytes > MAX_BODY_BYTES) {
+      throw new Error(`Payload exceeds ${MAX_BODY_BYTES} byte limit.`);
+    }
+    chunks.push(buf);
   }
   const raw = Buffer.concat(chunks).toString("utf-8").trim();
   if (!raw) return {};
@@ -354,10 +371,18 @@ function getMobileStudioHtml(baseUrl: string): string {
 }
 
 const server = http.createServer(async (req, res) => {
-  setCors(res);
+  setCors(req, res);
   if (req.method === "OPTIONS") {
     res.writeHead(204);
     res.end();
+    return;
+  }
+
+  const clientIp = (req.headers["x-forwarded-for"] as string)?.split(",")[0]?.trim() || req.socket.remoteAddress || "unknown";
+  const rate = rateLimiter.check(clientIp);
+  res.setHeader("X-RateLimit-Remaining", String(rate.remaining));
+  if (!rate.allowed) {
+    sendJson(req, res, 429, { error: "Rate limit exceeded", retryAfterMs: rate.resetMs });
     return;
   }
 
@@ -365,9 +390,17 @@ const server = http.createServer(async (req, res) => {
   const proto = (req.headers["x-forwarded-proto"] as string) || "http";
   const baseUrl = `${proto}://${req.headers.host || `localhost:${PORT}`}`;
 
+  if (url.pathname === "/mcp" || url.pathname.startsWith("/api/")) {
+    const auth = verifyBearerOrApiKey(req);
+    if (!auth.authorized) {
+      sendJson(req, res, 401, { error: auth.reason });
+      return;
+    }
+  }
+
   try {
     if (url.pathname === "/health") {
-      sendJson(res, 200, { ok: true, service: "universal-uiux-mcp", mcpEndpoint: `${baseUrl}/mcp` });
+      sendJson(req, res, 200, { ok: true, service: "universal-uiux-mcp", version: "2.0.0", mcpEndpoint: `${baseUrl}/mcp` });
       return;
     }
 
@@ -385,7 +418,7 @@ const server = http.createServer(async (req, res) => {
     }
 
     if (url.pathname === "/openapi.json") {
-      sendJson(res, 200, buildOpenApiSpec(baseUrl));
+      sendJson(req, res, 200, buildOpenApiSpec(baseUrl));
       return;
     }
 
@@ -404,55 +437,70 @@ const server = http.createServer(async (req, res) => {
     }
 
     if (url.pathname === "/api/modes" && req.method === "GET") {
-      sendJson(res, 200, Object.values(DESIGN_MODES));
+      sendJson(req, res, 200, Object.values(DESIGN_MODES));
       return;
     }
 
     if (url.pathname === "/api/limits" && req.method === "GET") {
-      sendJson(res, 200, Object.values(GENERATOR_LIMITS));
+      sendJson(req, res, 200, Object.values(GENERATOR_LIMITS));
+      return;
+    }
+
+    if (url.pathname === "/api/knowledge/benchmark" && req.method === "GET") {
+      sendJson(req, res, 200, runRetrievalBenchmark(getSharedKnowledgeStore(), 3));
       return;
     }
 
     if (req.method === "POST") {
       const body = await readJsonBody(req);
       if (url.pathname === "/api/template") {
-        sendJson(res, 200, selectWebsiteTemplate(body));
+        sendJson(req, res, 200, selectWebsiteTemplate(body));
         return;
       }
       if (url.pathname === "/api/design-system") {
-        sendJson(res, 200, buildDesignSystemSpec({ mode: body.mode as DesignModeId, platform: body.platform || "both", brandName: body.brandName, accentColor: body.accentColor, brandTone: body.brandTone }));
+        sendJson(req, res, 200, buildDesignSystemSpec({ mode: body.mode as DesignModeId, platform: body.platform || "both", brandName: body.brandName, accentColor: body.accentColor, brandTone: body.brandTone }));
         return;
       }
       if (url.pathname === "/api/scaffold") {
         const scaffold = generateScaffold(body);
-        sendJson(res, 200, scaffold);
+        sendJson(req, res, 200, scaffold);
         return;
       }
       if (url.pathname === "/api/storyboard") {
-        sendJson(res, 200, buildPromoStoryboard(body));
+        sendJson(req, res, 200, buildPromoStoryboard(body));
         return;
       }
       if (url.pathname === "/api/ffmpeg") {
-        sendJson(res, 200, buildFfmpegCommands(body));
+        sendJson(req, res, 200, buildFfmpegCommands(body));
         return;
       }
       if (url.pathname === "/api/audit") {
-        sendJson(res, 200, auditUiCode(body));
+        sendJson(req, res, 200, auditUiCode(body));
+        return;
+      }
+      if (url.pathname === "/api/evaluate") {
+        const store = getSharedKnowledgeStore();
+        const profile = body.projectId ? store.getProjectProfile(body.projectId) : null;
+        sendJson(req, res, 200, evaluateUiLayered({ code: body.code, mode: body.mode, platform: body.platform || "web", projectProfile: profile, browserTelemetry: body.browserTelemetry }));
+        return;
+      }
+      if (url.pathname === "/api/knowledge/retrieve") {
+        sendJson(req, res, 200, getSharedKnowledgeStore().retrieveHybrid(body));
         return;
       }
       if (url.pathname === "/api/asset") {
-        sendJson(res, 200, await generatePixazoAssetWithFallback(body));
+        sendJson(req, res, 200, await generatePixazoAssetWithFallback(body));
         return;
       }
       if (url.pathname === "/api/video") {
-        sendJson(res, 200, await generateLtxVideo(body));
+        sendJson(req, res, 200, await generateLtxVideo(body));
         return;
       }
     }
 
-    sendJson(res, 404, { error: "Not found" });
+    sendJson(req, res, 404, { error: "Not found" });
   } catch (err: any) {
-    sendJson(res, 500, { error: err?.message || String(err) });
+    sendJson(req, res, 500, { error: err?.message || String(err) });
   }
 });
 

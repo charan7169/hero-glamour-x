@@ -19,7 +19,25 @@ import {
   buildPromoStoryboard,
   buildFfmpegCommands,
 } from "./videoPipeline.js";
+import { checkWan2GpStatus, buildWan2GpVideoJobPlan } from "./wan2gp.js";
 import { selectWebsiteTemplate } from "./templates.js";
+import { KnowledgeStore } from "./knowledge/store.js";
+import { evaluateUiLayered } from "./evaluation/layeredEvaluator.js";
+import {
+  proposeKnowledgeUpdate,
+  reviewKnowledgeProposal,
+  listProposals,
+  runRetrievalBenchmark,
+} from "./evolution/pipeline.js";
+import { sanitizeUntrustedContent } from "./security/guard.js";
+
+let sharedStore: KnowledgeStore | null = null;
+export function getSharedKnowledgeStore(): KnowledgeStore {
+  if (!sharedStore) {
+    sharedStore = new KnowledgeStore();
+  }
+  return sharedStore;
+}
 
 export const ModeEnum = z.enum([
   "anti-ai-slop",
@@ -248,6 +266,229 @@ export function createMcpServer(): McpServer {
     async (args) => {
       const rec = selectWebsiteTemplate(args);
       return { content: [{ type: "text", text: JSON.stringify(rec, null, 2) }] };
+    }
+  );
+
+  server.tool(
+    "wan2gp_status",
+    "Check whether the connected Google Colab Wan2GP Gradio endpoint (WAN2GP_GRADIO_URL) is online and list available API endpoints.",
+    {
+      gradioUrl: z.string().url().optional().describe("Optional override Gradio URL; defaults to WAN2GP_GRADIO_URL env var."),
+    },
+    async ({ gradioUrl }) => {
+      const status = await checkWan2GpStatus(gradioUrl);
+      return { content: [{ type: "text", text: JSON.stringify(status, null, 2) }] };
+    }
+  );
+
+  server.tool(
+    "plan_wan2gp_job",
+    "Prepare a T4-safe Wan2GP Profile 5 video generation job spec (480p-544p, distilled Q4/INT8 friendly) targeting the connected Colab Gradio instance.",
+    {
+      prompt: z.string().min(5),
+      negativePrompt: z.string().optional(),
+      imagePath: z.string().optional(),
+      aspectRatio: z.enum(["16:9", "9:16"]).default("16:9"),
+      gradioUrl: z.string().url().optional(),
+    },
+    async ({ prompt, negativePrompt, imagePath, aspectRatio, gradioUrl }) => {
+      const plan = buildWan2GpVideoJobPlan({ prompt, negativePrompt, imagePath, aspectRatio, overrideUrl: gradioUrl });
+      return { content: [{ type: "text", text: JSON.stringify(plan, null, 2) }] };
+    }
+  );
+
+  // --- v2 Evidence-Driven Design Intelligence, Hybrid RAG & Gated Self-Evolution ---
+
+  server.tool(
+    "retrieve_design_knowledge",
+    "Hybrid semantic + FTS5 keyword retrieval over versioned design knowledge with provenance, epistemic separation (universal vs contextual vs project-specific), and strict project memory isolation.",
+    {
+      query: z.string().min(2),
+      topK: z.number().int().min(1).max(20).default(5),
+      category: z
+        .enum(["usability-principle", "visual-preference", "project-requirement", "pattern", "anti-pattern", "incident"])
+        .optional(),
+      epistemicType: z.enum(["universal", "contextual", "project-specific"]).optional(),
+      projectId: z.string().optional().describe("Optional project ID for isolated project memory"),
+      minConfidence: z.number().min(0).max(1).default(0),
+    },
+    async ({ query, topK, category, epistemicType, projectId, minConfidence }) => {
+      const store = getSharedKnowledgeStore();
+      const hits = store.retrieveHybrid({ query, topK, category, epistemicType, projectId: projectId ?? null, minConfidence });
+      return { content: [{ type: "text", text: JSON.stringify(hits, null, 2) }] };
+    }
+  );
+
+  server.tool(
+    "upsert_project_profile",
+    "Create or update an isolated project context profile (brand identity, creative direction, audience, accessibility constraints, performance budgets, client decisions).",
+    {
+      projectId: z.string().min(2),
+      brandName: z.string().min(1),
+      creativeDirection: z.string().min(3),
+      audience: z.string().default("General web & mobile users"),
+      accessibilityConstraints: z.array(z.string()).default(["WCAG 2.2 AA"]),
+      performanceBudgets: z
+        .object({
+          lcpMs: z.number().optional(),
+          clsMax: z.number().optional(),
+          minFps: z.number().optional(),
+          maxBundleKb: z.number().optional(),
+        })
+        .default({ lcpMs: 2500, clsMax: 0.1, minFps: 55 }),
+      clientDecisions: z.array(z.string()).default([]),
+    },
+    async (args) => {
+      const store = getSharedKnowledgeStore();
+      const saved = store.upsertProjectProfile(args);
+      return { content: [{ type: "text", text: JSON.stringify(saved, null, 2) }] };
+    }
+  );
+
+  server.tool(
+    "evaluate_ui_layered",
+    "Layered evaluation using HTML5 parse5 AST, PostCSS AST, Acorn JS AST, component architecture, brand-direction alignment, low-confidence regex heuristics, and optional browser telemetry. Reports 7 dimension scores, evidence, confidence, coverage, and untested areas (never 100/100 on static checks alone).",
+    {
+      code: z.string().min(5),
+      mode: ModeEnum,
+      platform: z.enum(["web", "android"]).default("web"),
+      projectId: z.string().optional(),
+      browserTelemetry: z
+        .object({
+          testedViewports: z.array(z.string()).optional(),
+          consoleErrors: z.array(z.string()).optional(),
+          axeViolations: z.array(z.object({ id: z.string(), impact: z.string().optional(), description: z.string().optional() })).optional(),
+          lcpMs: z.number().optional(),
+          cls: z.number().optional(),
+          fps: z.number().optional(),
+          webglContextLostHandled: z.boolean().optional(),
+          screenshotPaths: z.array(z.string()).optional(),
+          functionalChecksPassed: z.array(z.string()).optional(),
+          functionalChecksFailed: z.array(z.string()).optional(),
+        })
+        .optional(),
+    },
+    async ({ code, mode, platform, projectId, browserTelemetry }) => {
+      const store = getSharedKnowledgeStore();
+      const profile = projectId ? store.getProjectProfile(projectId) : null;
+      const result = evaluateUiLayered({ code, mode, platform, projectProfile: profile, browserTelemetry });
+      return { content: [{ type: "text", text: JSON.stringify(result, null, 2) }] };
+    }
+  );
+
+  server.tool(
+    "propose_knowledge_update",
+    "Submit a design decision, rejected pattern, failure, or verified outcome into the human-gated evolution queue with deduplication, conflict detection, and source credibility assessment.",
+    {
+      itemId: z.string().optional(),
+      action: z.enum(["add", "update", "deprecate"]).default("add"),
+      outcomeType: z.enum(["success", "rejected", "failure", "human_feedback", "verified_outcome"]),
+      category: z.enum(["usability-principle", "visual-preference", "project-requirement", "pattern", "anti-pattern", "incident"]),
+      epistemicType: z.enum(["universal", "contextual", "project-specific"]),
+      title: z.string().min(3),
+      content: z.string().min(10),
+      tags: z.array(z.string()).default([]),
+      sourceUrl: z.string().default("internal://verified-session"),
+      provenance: z.string().min(3),
+      license: z.string().optional(),
+      confidence: z.number().min(0.1).max(1).optional(),
+      projectId: z.string().optional(),
+      evidence: z.record(z.string(), z.unknown()).optional(),
+    },
+    async (args) => {
+      const store = getSharedKnowledgeStore();
+      const res = proposeKnowledgeUpdate(store, args);
+      return { content: [{ type: "text", text: JSON.stringify(res, null, 2) }] };
+    }
+  );
+
+  server.tool(
+    "review_knowledge_proposal",
+    "Human approval gate: approve (with automatic pre-change snapshot) or reject a pending knowledge evolution proposal.",
+    {
+      proposalId: z.string().min(3),
+      decision: z.enum(["approve", "reject"]),
+      reviewer: z.string().min(2),
+      notes: z.string().optional(),
+    },
+    async (args) => {
+      const store = getSharedKnowledgeStore();
+      const res = reviewKnowledgeProposal(store, args);
+      return { content: [{ type: "text", text: JSON.stringify(res, null, 2) }] };
+    }
+  );
+
+  server.tool(
+    "list_knowledge_proposals",
+    "List knowledge evolution proposals filtered by status (pending_review, approved, rejected).",
+    {
+      status: z.enum(["pending_review", "approved", "rejected"]).optional(),
+    },
+    async ({ status }) => {
+      const store = getSharedKnowledgeStore();
+      return { content: [{ type: "text", text: JSON.stringify(listProposals(store, status), null, 2) }] };
+    }
+  );
+
+  server.tool(
+    "rollback_knowledge_version",
+    "Roll back the knowledge base to a prior versioned snapshot and record an audit log entry.",
+    {
+      snapshotVersion: z.number().int().min(1),
+      actor: z.string().default("human-reviewer"),
+    },
+    async ({ snapshotVersion, actor }) => {
+      const store = getSharedKnowledgeStore();
+      const res = store.rollbackToSnapshot(snapshotVersion, actor);
+      return { content: [{ type: "text", text: JSON.stringify(res, null, 2) }] };
+    }
+  );
+
+  server.tool(
+    "run_retrieval_benchmark",
+    "Run repeatable hybrid RAG retrieval benchmarks (Precision@K, Recall@K, MRR, latency).",
+    {
+      topK: z.number().int().min(1).max(10).default(3),
+    },
+    async ({ topK }) => {
+      const store = getSharedKnowledgeStore();
+      return { content: [{ type: "text", text: JSON.stringify(runRetrievalBenchmark(store, topK), null, 2) }] };
+    }
+  );
+
+  server.tool(
+    "sanitize_external_reference",
+    "Wrap untrusted retrieved website content and strip secrets/prompt-injection directives so it is never treated as executable instructions.",
+    {
+      rawContent: z.string().min(1),
+      sourceUrl: z.string().optional(),
+    },
+    async ({ rawContent, sourceUrl }) => {
+      return { content: [{ type: "text", text: JSON.stringify(sanitizeUntrustedContent(rawContent, sourceUrl), null, 2) }] };
+    }
+  );
+
+  server.tool(
+    "export_knowledge_safe",
+    "Export knowledge items with automatic secret redaction and optional project isolation.",
+    {
+      projectId: z.string().optional(),
+    },
+    async ({ projectId }) => {
+      const store = getSharedKnowledgeStore();
+      return { content: [{ type: "text", text: JSON.stringify(store.exportKnowledge(projectId ?? null), null, 2) }] };
+    }
+  );
+
+  server.tool(
+    "get_knowledge_audit_logs",
+    "Retrieve recent immutable audit log entries for knowledge ingestion, approvals, rejections, and rollbacks.",
+    {
+      limit: z.number().int().min(1).max(200).default(30),
+    },
+    async ({ limit }) => {
+      const store = getSharedKnowledgeStore();
+      return { content: [{ type: "text", text: JSON.stringify(store.getAuditLogs(limit), null, 2) }] };
     }
   );
 
