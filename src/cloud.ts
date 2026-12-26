@@ -69,7 +69,7 @@ async function readRawBody(req: http.IncomingMessage): Promise<{ raw: string; co
   };
 }
 
-async function readFormOrJsonBody(req: http.IncomingMessage): Promise<Record<string, any>> {
+async function readFormOrJsonBody(req: http.IncomingMessage): Promise<any> {
   const { raw, contentType } = await readRawBody(req);
   if (!raw) return {};
   if (contentType.includes("application/x-www-form-urlencoded")) {
