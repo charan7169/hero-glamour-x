@@ -31,6 +31,7 @@ import { executeCommand, generateCreativeDirections } from "../commands/interpre
 import { generateVideoStoryScript } from "../creative/domainIntelligence.js";
 import { CognitiveMemoryEngine } from "../knowledge/cognitiveMemory.js";
 import { searchMotionRecipes } from "../patterns/v4Recipes.js";
+import { getAiProviderStatus, HostReasoningOrchestrator } from "../ai/orchestrator.js";
 import { sanitizeUntrustedContent } from "../security/guard.js";
 import {
   getSharedKnowledgeStore,
@@ -570,6 +571,39 @@ export const TOOL_REGISTRY: RegisteredToolDef[] = [
     requiredScope: "mcp:read",
     rest: { method: "POST", path: "/api/v2/recipes/retrieve", operationId: "retrieveMotionRecipes", summary: "Retrieve runnable WebGL, shader, and motion recipes" },
     handler: (args) => ({ recipes: searchMotionRecipes(args.query, args.limit) }),
+  },
+  {
+    name: "get_ai_orchestrator_status",
+    description: "Report AI reasoning providers, capabilities, zero-additional-cost host-assisted default mode, and whether optional external APIs are configured (never exposes secrets).",
+    zodShape: {},
+    requiredScope: "mcp:read",
+    rest: { method: "GET", path: "/api/v2/ai/status", operationId: "getAiOrchestratorStatus", summary: "Get provider-independent AI orchestrator capability matrix" },
+    handler: () => getAiProviderStatus(),
+  },
+  {
+    name: "create_host_reasoning_task",
+    description: "Delegate a structured reasoning, visual analysis, or creative direction task to the host AI agent (ChatGPT, Antigravity, or Claude) with retrieved knowledge IDs, available motion recipes, and validation criteria.",
+    zodShape: {
+      objective: z.string().min(5),
+      taskType: z.enum(["creative-direction", "visual-analysis", "recipe-generation", "research-synthesis", "self-correction"]),
+      projectId: z.string().optional(),
+      expectedOutput: z.string().optional(),
+    },
+    requiredScope: "mcp:write",
+    rest: { method: "POST", path: "/api/v2/ai/tasks", operationId: "createHostReasoningTask", summary: "Create a structured host-assisted AI reasoning task" },
+    handler: (args, ctx) => new HostReasoningOrchestrator(getSharedKnowledgeStore()).createTask({ ...args, projectId: args.projectId ?? ctx.callerProjectId ?? null }),
+  },
+  {
+    name: "submit_host_reasoning_result",
+    description: "Submit structured output from the host AI agent for a pending reasoning task (stored as submitted_unverified — never auto-promoted to trusted knowledge).",
+    zodShape: {
+      taskId: z.string().min(4),
+      submittedBy: z.string().min(2).default("host-agent"),
+      result: z.record(z.string(), z.unknown()),
+    },
+    requiredScope: "mcp:write",
+    rest: { method: "POST", path: "/api/v2/ai/tasks/submit", operationId: "submitHostReasoningResult", summary: "Submit host AI reasoning output (stored as unverified)" },
+    handler: (args, ctx) => new HostReasoningOrchestrator(getSharedKnowledgeStore()).submitResult({ ...args, callerProjectId: ctx.callerProjectId }),
   },
   // --- Video Pipeline, Pixazo & Security Helpers ---
   {
