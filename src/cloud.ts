@@ -71,7 +71,7 @@ function buildOpenApiSpec(baseUrl: string) {
     openapi: "3.1.0",
     info: {
       title: "Universal UI/UX & AI Promo Video API",
-      version: "1.0.0",
+      version: "2.4.0",
       description: "Cloud API for website template selection, multi-ratio AI video storyboarding, tool limit checks, phone-safe ffmpeg commands, and UI scaffolds.",
     },
     servers: [{ url: baseUrl }],
@@ -413,7 +413,7 @@ const server = http.createServer(async (req, res) => {
 
   try {
     if (url.pathname === "/health") {
-      sendJson(req, res, 200, { ok: true, service: "universal-uiux-mcp", version: "2.0.0", mcpEndpoint: `${baseUrl}/mcp` });
+      sendJson(req, res, 200, { ok: true, service: "universal-uiux-mcp", version: "2.4.0", mcpEndpoint: `${baseUrl}/mcp` });
       return;
     }
 
