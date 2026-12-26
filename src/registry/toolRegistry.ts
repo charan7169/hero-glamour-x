@@ -595,6 +595,14 @@ export const TOOL_REGISTRY: RegisteredToolDef[] = [
     handler: (args, ctx) => new HostReasoningOrchestrator(getSharedKnowledgeStore()).createTask({ ...args, projectId: args.projectId ?? ctx.callerProjectId ?? null }),
   },
   {
+    name: "get_host_reasoning_task",
+    description: "Retrieve a host reasoning task by ID including its retrieved knowledge IDs, available recipes, validation criteria, status, and submitted result (project-isolated).",
+    zodShape: { taskId: z.string().min(4) },
+    requiredScope: "mcp:read",
+    rest: { method: "POST", path: "/api/v2/ai/tasks/get", operationId: "getHostReasoningTask", summary: "Retrieve host reasoning task and submitted result by ID" },
+    handler: (args, ctx) => new HostReasoningOrchestrator(getSharedKnowledgeStore()).getTask(args.taskId, ctx.callerProjectId),
+  },
+  {
     name: "submit_host_reasoning_result",
     description: "Submit structured output from the host AI agent for a pending reasoning task (stored as submitted_unverified — never auto-promoted to trusted knowledge).",
     zodShape: {

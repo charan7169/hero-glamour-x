@@ -229,4 +229,30 @@ export class HostReasoningOrchestrator {
       note: "Host AI output is stored as candidate unverified data until runtime or human validation passes.",
     };
   }
+
+  public getTask(taskId: string, callerProjectId?: string | null): HostReasoningTask | null {
+    const row = this.store
+      .getRawDb()
+      .prepare("SELECT * FROM host_reasoning_tasks WHERE task_id = ?")
+      .get(taskId) as Record<string, unknown> | undefined;
+    if (!row) return null;
+    const projectId = row.project_id ? String(row.project_id) : null;
+    this.store.authorizeProjectAccess(projectId, callerProjectId);
+    return {
+      taskId: String(row.task_id),
+      projectId,
+      objective: String(row.objective),
+      taskType: row.task_type as HostReasoningTask["taskType"],
+      retrievedKnowledgeIds: JSON.parse(String(row.retrieved_knowledge_json)),
+      availableRecipeIds: JSON.parse(String(row.available_recipes_json)),
+      evidenceRequirements: JSON.parse(String(row.evidence_requirements_json)),
+      expectedOutput: String(row.expected_output),
+      validationCriteria: JSON.parse(String(row.validation_criteria_json)),
+      status: row.status as HostReasoningTask["status"],
+      submittedBy: row.submitted_by ? String(row.submitted_by) : null,
+      submittedResult: row.submitted_result_json ? JSON.parse(String(row.submitted_result_json)) : null,
+      createdAt: String(row.created_at),
+      updatedAt: String(row.updated_at),
+    };
+  }
 }

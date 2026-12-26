@@ -528,7 +528,13 @@ const server = http.createServer(async (req, res) => {
     }
 
     if (url.pathname === "/health") {
-      sendJson(req, res, 200, { ok: true, service: "universal-uiux-mcp", version: "2.4.0", mcpEndpoint: `${baseUrl}/mcp` });
+      sendJson(req, res, 200, {
+        ok: true,
+        service: "universal-uiux-mcp",
+        version: "5.1.1",
+        commit: process.env.RENDER_GIT_COMMIT?.slice(0, 7) || "local",
+        mcpEndpoint: `${baseUrl}/mcp`,
+      });
       return;
     }
 
