@@ -28,6 +28,7 @@ import {
   runRetrievalBenchmark,
 } from "../evolution/pipeline.js";
 import { executeCommand, generateCreativeDirections } from "../commands/interpreter.js";
+import { generateVideoStoryScript } from "../creative/domainIntelligence.js";
 import { sanitizeUntrustedContent } from "../security/guard.js";
 import {
   getSharedKnowledgeStore,
@@ -558,6 +559,21 @@ export const TOOL_REGISTRY: RegisteredToolDef[] = [
   },
 
   // --- Video Pipeline, Pixazo & Security Helpers ---
+  {
+    name: "generate_video_story_script",
+    description: "Auto-detect the project domain (voice artist, gym/fitness, motorcycle/bike, physical product, SaaS, music artist, healthcare, editorial portfolio) and generate a tailored visual design direction plus a scene-by-scene video story script with camera moves, scroll-stop titles, narration, audio cues, and continuity rules.",
+    zodShape: {
+      brief: z.string().min(5).describe("What the website or product promo video is about"),
+      brandName: z.string().optional().describe("Brand, artist, or product name"),
+      domain: z.enum(["voice-artist", "gym-fitness", "motorcycle-bike", "physical-product", "saas-tech", "music-artist", "healthcare-trust", "editorial-portfolio"]).optional(),
+      totalDurationSec: z.number().int().min(8).max(120).optional(),
+      targetRatios: z.array(z.string()).default(["16:9", "9:16"]),
+      tone: z.string().optional().describe("Optional tone override (e.g. warm, cinematic, bold, minimal)"),
+    },
+    requiredScope: "mcp:read",
+    rest: { method: "POST", path: "/api/v2/video/story-script", operationId: "generateVideoStoryScript", summary: "Auto-detect domain and generate tailored design direction + video story script" },
+    handler: (args) => generateVideoStoryScript(args),
+  },
   {
     name: "tool_limits_lookup",
     description: "Return verified free/paid limits for AI video/image generators before starting generation.",

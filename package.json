@@ -11,7 +11,7 @@
     "build": "tsc",
     "start": "node dist/index.js",
     "start:cloud": "node dist/cloud.js",
-    "test": "node --test tests/v2-intelligence.test.mjs tests/acceptance-v2.test.mjs tests/v2.3-end-to-end.test.mjs tests/v2.4-regression.test.mjs tests/oauth21.test.mjs tests/registry-rest.test.mjs",
+    "test": "node --test tests/v2-intelligence.test.mjs tests/acceptance-v2.test.mjs tests/v2.3-end-to-end.test.mjs tests/v2.4-regression.test.mjs tests/oauth21.test.mjs tests/registry-rest.test.mjs tests/v2.5-intelligence.test.mjs",
     "dev": "tsc --watch"
   },
   "dependencies": {

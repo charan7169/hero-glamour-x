@@ -35,11 +35,42 @@ export interface BrowserInspectionEvidence {
 }
 
 async function launchBrowser(): Promise<Browser> {
+  const customExec = process.env.CHROMIUM_EXECUTABLE_PATH?.trim();
+  const candidates = [
+    customExec,
+    "/usr/bin/chromium",
+    "/usr/bin/chromium-browser",
+    "/usr/bin/google-chrome",
+  ].filter((p): p is string => Boolean(p && fs.existsSync(p)));
+
+  let primaryErr: unknown;
   try {
     return await chromium.launch({ headless: true });
-  } catch {
-    return await chromium.launch({ headless: true, channel: "msedge" });
+  } catch (err) {
+    primaryErr = err;
   }
+
+  for (const executablePath of candidates) {
+    try {
+      return await chromium.launch({ headless: true, executablePath });
+    } catch {
+      // try next candidate
+    }
+  }
+
+  // Only attempt Microsoft Edge channel on Windows desktop hosts
+  if (process.platform === "win32") {
+    try {
+      return await chromium.launch({ headless: true, channel: "msedge" });
+    } catch {
+      // fall through to primary error
+    }
+  }
+
+  const baseMsg = primaryErr instanceof Error ? primaryErr.message : String(primaryErr);
+  throw new Error(
+    `Playwright Chromium unavailable on ${process.platform}. Run "npx playwright install chromium" or set CHROMIUM_EXECUTABLE_PATH. Original error: ${baseMsg}`
+  );
 }
 
 export async function runPlaywrightInspection(params: {

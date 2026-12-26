@@ -112,12 +112,21 @@ function normalizeHash(title: string, content: string): string {
   return crypto.createHash("sha256").update(norm).digest("hex");
 }
 
+const FTS_STOP_WORDS = new Set([
+  "the", "and", "for", "with", "from", "that", "this", "are", "was", "were",
+  "not", "but", "can", "will", "how", "what", "when", "where", "why", "who",
+  "into", "about", "your", "our", "their", "have", "has", "had", "been", "being",
+  "all", "any", "some", "more", "most", "other", "such", "only", "own", "same",
+  "than", "too", "very", "just", "over", "under", "between", "after", "before",
+  "use", "using", "used", "make", "like", "also", "then", "them", "they", "you",
+]);
+
 function sanitizeFtsQuery(raw: string): string {
   const tokens = raw
     .toLowerCase()
     .replace(/[^a-z0-9\s]+/g, " ")
     .split(/\s+/)
-    .filter((t) => t.length >= 2);
+    .filter((t) => t.length >= 3 && !FTS_STOP_WORDS.has(t));
   if (tokens.length === 0) return "";
   return tokens.map((t) => `${t}*`).join(" OR ");
 }
@@ -783,9 +792,15 @@ export class KnowledgeStore {
     const semanticRankMap = new Map<string, number>();
     semanticSorted.forEach((entry, idx) => semanticRankMap.set(entry.scopedId, idx + 1));
 
+    const effectiveMinRel =
+      params.minRelevanceThreshold !== undefined
+        ? minRel
+        : queryModelId.startsWith("lexical-")
+        ? Math.max(minRel, 0.28)
+        : minRel;
     const k = 60;
     const fused: RetrievalHit[] = semanticScored
-      .filter((entry) => ftsRankMap.has(entry.scopedId) || (entry.compatible && entry.semantic >= minRel))
+      .filter((entry) => ftsRankMap.has(entry.scopedId) || (entry.compatible && entry.semantic >= effectiveMinRel))
       .map(({ scopedId, item, semantic, compatible }) => {
         const kwRank = ftsRankMap.get(scopedId) ?? null;
         const semRank = semanticRankMap.get(scopedId) ?? 999;

@@ -284,6 +284,10 @@ export function evaluateUiLayered(params: {
         let hasScrollMarginTop = false;
         let hasLayoutAnim = false;
         let hasGpuAnim = false;
+        let hasInfiniteAnim = false;
+        let outlineRemoved = false;
+        let fixedWidthOverflowPx = 0;
+        let maxBackdropBlurPx = 0;
         let maxZIndex = 0;
 
         root.walkAtRules("media", (atRule) => {
@@ -298,11 +302,70 @@ export function evaluateUiLayered(params: {
           if (prop === "position" && (val === "fixed" || val === "sticky")) hasFixedHeader = true;
           if (prop === "scroll-margin-top") hasScrollMarginTop = true;
           if (prop === "z-index" && /^\d+$/.test(val)) maxZIndex = Math.max(maxZIndex, Number(val));
+          if (prop === "width") {
+            const m = val.match(/^(\d+(?:\.\d+)?)px$/);
+            if (m && Number(m[1]) >= 600) fixedWidthOverflowPx = Math.max(fixedWidthOverflowPx, Number(m[1]));
+          }
+          if (prop === "outline" && (val === "none" || val === "0" || val === "0px")) {
+            outlineRemoved = true;
+          }
+          if ((prop === "backdrop-filter" || prop === "-webkit-backdrop-filter") && /blur\(/.test(val)) {
+            const bm = val.match(/blur\((\d+(?:\.\d+)?)px\)/);
+            if (bm) maxBackdropBlurPx = Math.max(maxBackdropBlurPx, Number(bm[1]));
+          }
+          if (prop === "animation" || prop === "animation-iteration-count") {
+            if (/\binfinite\b/.test(val)) hasInfiniteAnim = true;
+          }
           if (prop === "transition" || prop === "animation") {
             if (/\b(top|left|right|bottom|width|height|margin|padding)\b/.test(val)) hasLayoutAnim = true;
             if (/\b(transform|opacity|filter)\b/.test(val)) hasGpuAnim = true;
           }
         });
+
+        if (fixedWidthOverflowPx >= 600) {
+          addFinding({
+            layer: "css-ast",
+            dimension: "usability",
+            severity: "warning",
+            confidence: "high",
+            rule: "fixed-width-mobile-overflow",
+            evidence: `CSS AST found fixed width: ${fixedWidthOverflowPx}px which risks horizontal overflow on mobile viewports.`,
+            fix: "Replace fixed pixel widths with max-width + width: 100% or fluid clamp()/grid layouts.",
+          });
+        }
+        if (outlineRemoved) {
+          addFinding({
+            layer: "css-ast",
+            dimension: "accessibility",
+            severity: "warning",
+            confidence: "high",
+            rule: "focus-outline-removed",
+            evidence: "CSS AST found outline: none/0 which can hide keyboard focus indicators.",
+            fix: "Provide a high-contrast :focus-visible outline or ring instead of suppressing focus visibility.",
+          });
+        }
+        if (maxBackdropBlurPx >= 24) {
+          addFinding({
+            layer: "css-ast",
+            dimension: "performance",
+            severity: "warning",
+            confidence: "medium",
+            rule: "excessive-backdrop-blur",
+            evidence: `CSS AST found backdrop-filter: blur(${maxBackdropBlurPx}px), which can degrade mobile GPU compositing and readability.`,
+            fix: "Reduce blur radius (8px–16px) or use a crisp translucent surface fallback.",
+          });
+        }
+        if (hasInfiniteAnim && !hasReducedMotion) {
+          addFinding({
+            layer: "css-ast",
+            dimension: "accessibility",
+            severity: "warning",
+            confidence: "high",
+            rule: "infinite-animation-no-reduced-motion",
+            evidence: "CSS AST found infinite animation without @media (prefers-reduced-motion: reduce).",
+            fix: "Pause or disable infinite animations inside @media (prefers-reduced-motion: reduce).",
+          });
+        }
 
         if (uses100vhOnly && !usesSafeViewport) {
           addFinding({

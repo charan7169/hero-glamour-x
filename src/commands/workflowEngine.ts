@@ -188,13 +188,19 @@ export class WorkflowEngine {
       }
 
       const topProvider = research.matchedProviders[0];
-      const discovered = research.liveFindings.find((f) => f.discoveredItems.length > 0)?.discoveredItems[0];
-      const extractedTitle = discovered?.title || `Learned Technique: ${params.command.slice(0, 64)}`;
-      const extractedSource = discovered?.url || topProvider?.baseUrl || "https://tympanus.net/codrops";
-      const extractedLicense = discovered?.licenseHint || topProvider?.licensingNote || "MIT";
+      const liveDiscovered = research.liveFindings.find((f) => f.discoveredItems.length > 0)?.discoveredItems[0];
+      const hasLiveReference = Boolean(liveDiscovered);
+      const extractedTitle = liveDiscovered?.title || `Candidate Technique: ${params.command.slice(0, 64)}`;
+      const extractedSource = liveDiscovered?.url || "no-live-reference-collected";
+      const extractedLicense = liveDiscovered?.licenseHint || (hasLiveReference ? topProvider?.licensingNote : "UNVERIFIED") || "UNVERIFIED";
 
       if (!existingJob) {
-        logStep(5, `Extracted structured reference "${extractedTitle}" from ${extractedSource}.`);
+        logStep(
+          5,
+          hasLiveReference
+            ? `Extracted live reference "${extractedTitle}" from ${extractedSource}.`
+            : `No live provider items discovered (liveFetch=${Boolean(params.liveFetch)}); marked source as unverified.`
+        );
       }
 
       // Never invent a fake generic dark-page prototype: require task-specific prototypeHtml!
@@ -274,16 +280,22 @@ export class WorkflowEngine {
 
       const verifyHits = await this.store.retrieveHybridAsync({
         query: extractedTitle,
-        topK: 3,
+        topK: 5,
         projectId: params.projectId ?? null,
         includeStatuses: reviewStatus === "approved" ? ["trusted", "validated"] : ["candidate", "validated", "trusted"],
       });
-      logStep(12, `Async semantic+FTS5 verification returned ${verifyHits.length} hit(s).`);
+      const expectedTitleLower = extractedTitle.toLowerCase();
+      const exactHitMatched = verifyHits.some((h) => h.item.title.toLowerCase().includes(expectedTitleLower) || h.item.content.includes(jobId));
+      logStep(
+        12,
+        `Async semantic+FTS5 verification returned ${verifyHits.length} hit(s); exactNewItemMatched=${exactHitMatched}.`
+      );
 
       job.status = experimentResult.passed ? "completed" : "failed";
       job.result = {
         plan,
         researchProviders: research.matchedProviders.map((p) => p.id),
+        hasLiveReference,
         experimentExecuted: experimentResult.executed,
         experimentPassed: experimentResult.passed,
         experimentRuntimeVerified: experimentResult.runtimeVerified,
@@ -293,6 +305,7 @@ export class WorkflowEngine {
         proposalId: proposal.proposal?.id ?? null,
         reviewStatus,
         verifiedRetrievableCount: verifyHits.length,
+        exactNewItemMatched: exactHitMatched,
       };
       this.saveJob(job);
       return job;
