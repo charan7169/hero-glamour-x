@@ -1,0 +1,148 @@
+import { classifyDomainIntent } from "../knowledge/domainClassifier.js";
+
+export type RenderingTech =
+  | "semantic-html-css"
+  | "canvas-2d"
+  | "image-sequence"
+  | "gsap-scrolltrigger"
+  | "video-assisted"
+  | "threejs-webgl"
+  | "hybrid-canvas-webgl";
+
+export interface RenderingDecision {
+  selected: RenderingTech;
+  rationale: string;
+  simplerAlternativeConsidered: string;
+  computationalCost: "low" | "medium" | "high";
+  mobileStrategy: string;
+  reducedMotionFallback: string;
+}
+
+export function selectRenderingTechnology(brief: string): RenderingDecision {
+  const q = brief.toLowerCase();
+  if (/\b(3d|webgl|three\.?js|gltf|glb|camera\s*flight|spline|shader|glsl|exploded\s*3d)\b/.test(q)) {
+    return {
+      selected: "threejs-webgl",
+      rationale: "Brief explicitly requires real-time 3D geometry, camera paths, or GLSL shader transitions.",
+      simplerAlternativeConsidered: "Canvas 2D / CSS transforms (insufficient for true 3D perspective and custom shaders).",
+      computationalCost: "high",
+      mobileStrategy: "Cap DPR at 1.75, lazy-load geometry, suspend rAF offscreen, and provide static poster fallback.",
+      reducedMotionFallback: "Pin camera to hero keyframe and replace continuous motion with crisp opacity crossfades.",
+    };
+  }
+  if (/\b(particle|grain|dispersion|reassembly|silhouette|waveform)\b/.test(q)) {
+    return {
+      selected: "canvas-2d",
+      rationale: "Particle dispersion and waveforms achieve high visual impact with much lower GPU overhead than full WebGL.",
+      simplerAlternativeConsidered: "SVG/DOM nodes (degrades rapidly past ~150 animated particles).",
+      computationalCost: "medium",
+      mobileStrategy: "Scale particle count by viewport width and cap DPR at 2.0.",
+      reducedMotionFallback: "Render static composed silhouette without continuous particle drift.",
+    };
+  }
+  if (/\b(frame\s*sequence|image\s*sequence|96-frame|scrub.*photo|product\s*spin)\b/.test(q)) {
+    return {
+      selected: "image-sequence",
+      rationale: "Progressive image-sequence scrubbing delivers photorealistic continuity with deterministic reverse scrolling.",
+      simplerAlternativeConsidered: "MP4 video scrubbing (keyframe decoding can stutter on mobile Safari/Chrome).",
+      computationalCost: "medium",
+      mobileStrategy: "Serve compressed WebP frames, preload hero frame first, lazy-load remaining sequence.",
+      reducedMotionFallback: "Display keyframe 0 statically with accessible chapter text.",
+    };
+  }
+  if (/\b(video|promo\s*film|track\s*launch|scroll-video|cinematic\s*film)\b/.test(q)) {
+    return {
+      selected: "video-assisted",
+      rationale: "Pre-rendered H.264 yuv420p footage delivers authentic live-action cinematography at low runtime GPU cost.",
+      simplerAlternativeConsidered: "Three.js real-time scene (unnecessarily expensive for live-action brand storytelling).",
+      computationalCost: "low",
+      mobileStrategy: "Provide 16:9 desktop and 9:16 portrait crops with -movflags +faststart and poster image.",
+      reducedMotionFallback: "Show high-resolution poster frames per chapter with manual play option.",
+    };
+  }
+  return {
+    selected: "semantic-html-css",
+    rationale: "Content-first clarity, instant load, and WCAG 2.2 AA accessibility beat unnecessary 3D overhead for this brief.",
+    simplerAlternativeConsidered: "WebGL/Canvas (would add bundle weight and battery drain without serving the brief).",
+    computationalCost: "low",
+    mobileStrategy: "Fluid clamp() typography, CSS Grid, and >= 44px touch targets.",
+    reducedMotionFallback: "Disable non-essential transitions via @media (prefers-reduced-motion: reduce).",
+  };
+}
+
+export function directCinematicExperience(params: {
+  brief: string;
+  brandName?: string;
+  ideology?: string;
+}) {
+  const signal = classifyDomainIntent(params.brief);
+  const brand = params.brandName || "Original Experience";
+  const rendering = selectRenderingTechnology(params.brief);
+
+  const worldBible = {
+    worldTitle: `${brand} — ${signal.domain === "general" ? "Atmospheric Digital Space" : `${signal.domain.replace(/-/g, " ")} Universe`}`,
+    ideology: params.ideology || (rendering.selected === "semantic-html-css" ? "Editorial Minimalism" : "Cinematic Environmental Storytelling"),
+    narrativePremise: `Visitors enter the authentic world of ${brand}, progressing chapter by chapter from atmosphere to interaction to action.`,
+    lightingAndMaterial: rendering.selected === "threejs-webgl"
+      ? "Directional key light + subtle rim light, restrained PBR roughness contrast."
+      : "Cohesive photographic lighting direction with consistent tonal grading across plates.",
+    consistencyRules: [
+      "Maintain consistent camera perspective, lighting direction, and color temperature across adjacent chapters.",
+      "Keep sticky navigation above full-bleed media layers with pointer-events: none on background wrappers.",
+      "Never introduce unverified product specs, fake audience counts, or copied proprietary branding.",
+    ],
+  };
+
+  const storyboard = [
+    {
+      sceneId: "scene-01-arrival",
+      narrativePurpose: "Establish atmosphere and unmistakable brand identity immediately.",
+      layers: { foreground: "Crisp display title + subtle scroll cue", midground: "Hero subject plate or 3D focal object", background: "Atmospheric depth plate" },
+      cameraMovement: "Slow settling reveal (zero forced scroll hijack).",
+      entryTransition: "Immediate legible poster -> gentle 480ms settle",
+      exitTransition: "Continuous cross-fade / scroll-linked depth shift",
+      renderingTechnique: rendering.selected,
+      mobileAlternative: "Portrait-safe center framing with >= 44px interactive controls.",
+      reducedMotionAlternative: "Static hero frame with full text immediately visible.",
+      acceptanceCriteria: ["LCP <= 2500ms", "Zero horizontal overflow at 390px", "H1 legible immediately"],
+    },
+    {
+      sceneId: "scene-02-signature-interaction",
+      narrativePurpose: "Deliver the brief's signature interactive moment.",
+      layers: { foreground: "Concise chapter caption & accessible controls", midground: "Interactive artifact, product, discography, or canvas", background: "Muted supporting environment" },
+      cameraMovement: "Scroll- or pointer-coupled progression with full reverse continuity.",
+      entryTransition: "Depth-matched handoff from scene-01",
+      exitTransition: "Graceful settle into scene-03",
+      renderingTechnique: rendering.selected,
+      mobileAlternative: "Touch-drag/swipe controls with keyboard ArrowLeft/ArrowRight parity.",
+      reducedMotionAlternative: "Discrete chapter buttons instead of continuous scrub animation.",
+      acceptanceCriteria: ["scrollAnimationResponded or interaction verified", "Keyboard accessible"],
+    },
+    {
+      sceneId: "scene-03-action-and-close",
+      narrativePurpose: "Convert interest with clear, honest next steps.",
+      layers: { foreground: "Clean CTA, verified specs/credits, contact or booking form", midground: "Calm grounded visual anchor", background: "Quiet tonal surface" },
+      cameraMovement: "Locked stable frame for frictionless reading and tapping.",
+      entryTransition: "Gentle opacity settle",
+      exitTransition: "Footer with clear provenance",
+      renderingTechnique: "semantic-html-css",
+      mobileAlternative: "Single-column full-width inputs with >= 44px tap targets.",
+      reducedMotionAlternative: "Instant visibility with zero motion.",
+      acceptanceCriteria: ["WCAG 2.2 AA contrast >= 4.5:1", "No unverified claims"],
+    },
+  ];
+
+  const assetManifest = [
+    { assetType: "hero-plate", aspectRatio: "16:9 & 9:16", format: "webp", loadingPriority: "high", licenseStatus: "requires-authorized-source" },
+    { assetType: "chapter-environment-plates", aspectRatio: "16:9", format: "webp", loadingPriority: "lazy", licenseStatus: "requires-authorized-source" },
+    { assetType: "signature-interactive-asset", aspectRatio: "1:1 or glTF", format: rendering.selected === "threejs-webgl" ? "glb" : "webp", loadingPriority: "medium", licenseStatus: "requires-authorized-source" },
+  ];
+
+  return {
+    detectedDomain: signal.domain,
+    worldBible,
+    renderingDecision: rendering,
+    storyboard,
+    assetManifest,
+  };
+}

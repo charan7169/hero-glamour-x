@@ -32,6 +32,7 @@ import { generateVideoStoryScript } from "../creative/domainIntelligence.js";
 import { CognitiveMemoryEngine } from "../knowledge/cognitiveMemory.js";
 import { searchMotionRecipes } from "../patterns/v4Recipes.js";
 import { getAiProviderStatus, HostReasoningOrchestrator } from "../ai/orchestrator.js";
+import { directCinematicExperience } from "../creative/cinematicEngine.js";
 import { sanitizeUntrustedContent } from "../security/guard.js";
 import {
   getSharedKnowledgeStore,
@@ -604,6 +605,18 @@ export const TOOL_REGISTRY: RegisteredToolDef[] = [
     requiredScope: "mcp:write",
     rest: { method: "POST", path: "/api/v2/ai/tasks/submit", operationId: "submitHostReasoningResult", summary: "Submit host AI reasoning output (stored as unverified)" },
     handler: (args, ctx) => new HostReasoningOrchestrator(getSharedKnowledgeStore()).submitResult({ ...args, callerProjectId: ctx.callerProjectId }),
+  },
+  {
+    name: "direct_cinematic_experience",
+    description: "Generate a V5.1 world-building bible, justified rendering technology decision (semantic HTML/CSS vs Canvas 2D vs image-sequence vs video-assisted vs Three.js/WebGL), scene-first cinematic storyboard, and structured asset manifest.",
+    zodShape: {
+      brief: z.string().min(5).describe("Client brief describing the experience and desired interactions"),
+      brandName: z.string().optional(),
+      ideology: z.string().optional(),
+    },
+    requiredScope: "mcp:read",
+    rest: { method: "POST", path: "/api/v2/cinematic/direct", operationId: "directCinematicExperience", summary: "World-building, rendering decision, storyboard, and asset manifest" },
+    handler: (args) => directCinematicExperience(args),
   },
   // --- Video Pipeline, Pixazo & Security Helpers ---
   {
