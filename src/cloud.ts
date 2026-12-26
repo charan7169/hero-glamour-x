@@ -4,12 +4,23 @@ import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { StreamableHTTPServerTransport } from "@modelcontextprotocol/sdk/server/streamableHttp.js";
-import { createMcpServer, getSharedKnowledgeStore } from "./serverFactory.js";
+import {
+  createMcpServer,
+  getSharedKnowledgeStore,
+  getSharedPatternLibrary,
+  getSharedPreferenceStore,
+} from "./serverFactory.js";
 import { DESIGN_MODES, DesignModeId, buildDesignSystemSpec } from "./modes.js";
 import { generateScaffold } from "./scaffolds.js";
 import { auditUiCode } from "./auditor.js";
 import { evaluateUiLayered } from "./evaluation/layeredEvaluator.js";
-import { runRetrievalBenchmark } from "./evolution/pipeline.js";
+import {
+  runRetrievalBenchmark,
+  listProposals,
+  reviewKnowledgeProposal,
+} from "./evolution/pipeline.js";
+import { listResearchProviders } from "./research/engine.js";
+import { executeCommand } from "./commands/interpreter.js";
 import {
   SlidingWindowRateLimiter,
   verifyBearerOrApiKey,
@@ -436,6 +447,29 @@ const server = http.createServer(async (req, res) => {
       return;
     }
 
+    if (url.pathname === "/dashboard" && req.method === "GET") {
+      res.writeHead(200, { "Content-Type": "text/html; charset=utf-8" });
+      res.end(`<!DOCTYPE html><html lang="en"><head><meta charset="UTF-8"/><meta name="viewport" content="width=device-width,initial-scale=1"/><title>Universal UI/UX MCP v2 Dashboard</title><style>body{font-family:system-ui,sans-serif;background:#fafafa;color:#18181b;margin:0;padding:20px;max-width:1100px;margin-inline:auto}h1{font-size:1.4rem}section{background:#fff;border:1px solid #e4e4e7;border-radius:12px;padding:16px;margin-top:14px}button,input{min-height:42px;padding:8px 12px;border-radius:8px;border:1px solid #d4d4d8;font:inherit}button{background:#18181b;color:#fff;cursor:pointer}pre{background:#09090b;color:#e4e4e7;padding:12px;border-radius:8px;overflow:auto;max-height:360px;font-size:12px}</style></head><body><h1>Universal UI/UX MCP v2.0 — Intelligence Dashboard</h1><p><a href="/">Studio</a> · <a href="/skill">SKILL.md</a> · <a href="/openapi.json">OpenAPI</a></p><section><h2>Natural-Language Command</h2><div style="display:flex;gap:8px;flex-wrap:wrap"><input id="cmd" style="flex:1;min-width:240px" placeholder="e.g. Study five free portfolio templates and learn their architecture"/><button onclick="runCmd()">Execute Command</button><button onclick="loadOverview()">Refresh Overview</button></div></section><section><h2>System Overview (Knowledge, Patterns, Proposals, Preferences, Benchmarks, Audit Logs)</h2><pre id="dash">Loading...</pre></section><script>const dash=document.getElementById('dash');async function loadOverview(){const r=await fetch('/api/dashboard/overview');dash.textContent=await r.text()}async function runCmd(){dash.textContent='Running...';const r=await fetch('/api/command',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({command:document.getElementById('cmd').value})});dash.textContent=await r.text()}loadOverview();</script></body></html>`);
+      return;
+    }
+
+    if (url.pathname === "/api/dashboard/overview" && req.method === "GET") {
+      const store = getSharedKnowledgeStore();
+      const patterns = getSharedPatternLibrary();
+      const prefs = getSharedPreferenceStore();
+      sendJson(req, res, 200, {
+        providersCount: listResearchProviders().length,
+        knowledgeItems: store.exportKnowledge(null).items.length,
+        patterns: patterns.searchPatterns({ limit: 20 }).length,
+        pendingProposals: listProposals(store, "pending_review"),
+        userPreferences: prefs.listPreferences({ enabledOnly: false }),
+        learningGoals: prefs.listLearningGoals(),
+        retrievalBenchmark: runRetrievalBenchmark(store, 3),
+        recentAuditLogs: store.getAuditLogs(15),
+      });
+      return;
+    }
+
     if (url.pathname === "/api/modes" && req.method === "GET") {
       sendJson(req, res, 200, Object.values(DESIGN_MODES));
       return;
@@ -486,6 +520,25 @@ const server = http.createServer(async (req, res) => {
       }
       if (url.pathname === "/api/knowledge/retrieve") {
         sendJson(req, res, 200, getSharedKnowledgeStore().retrieveHybrid(body));
+        return;
+      }
+      if (url.pathname === "/api/command") {
+        const resCmd = await executeCommand({
+          command: body.command,
+          store: getSharedKnowledgeStore(),
+          patterns: getSharedPatternLibrary(),
+          prefs: getSharedPreferenceStore(),
+          liveFetch: Boolean(body.liveFetch),
+        });
+        sendJson(req, res, 200, resCmd);
+        return;
+      }
+      if (url.pathname === "/api/proposals/review") {
+        sendJson(req, res, 200, reviewKnowledgeProposal(getSharedKnowledgeStore(), body));
+        return;
+      }
+      if (url.pathname === "/api/knowledge/rollback") {
+        sendJson(req, res, 200, getSharedKnowledgeStore().rollbackToSnapshot(body.snapshotVersion, body.actor || "dashboard"));
         return;
       }
       if (url.pathname === "/api/asset") {

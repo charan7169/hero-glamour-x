@@ -132,3 +132,74 @@ export function resolveCorsOrigin(req: http.IncomingMessage): string | null {
   }
   return allowList[0] ?? null;
 }
+
+const PRIVATE_HOST_PATTERNS: RegExp[] = [
+  /^localhost$/i,
+  /^127\./,
+  /^10\./,
+  /^192\.168\./,
+  /^172\.(1[6-9]|2\d|3[0-1])\./,
+  /^169\.254\./,
+  /^0\.0\.0\.0$/,
+  /^::1$/,
+  /^fc00:|^fe80:/i,
+  /\.local$/i,
+  /\.internal$/i,
+];
+
+export function validateExternalUrl(rawUrl: string): URL {
+  let parsed: URL;
+  try {
+    parsed = new URL(rawUrl);
+  } catch {
+    throw new Error(`Invalid URL: ${rawUrl}`);
+  }
+  if (parsed.protocol !== "https:" && parsed.protocol !== "http:") {
+    throw new Error(`Blocked non-HTTP(S) protocol: ${parsed.protocol}`);
+  }
+  const host = parsed.hostname.replace(/^\[|\]$/g, "");
+  if (PRIVATE_HOST_PATTERNS.some((rx) => rx.test(host))) {
+    throw new Error(`SSRF protection blocked private/loopback host: ${host}`);
+  }
+  return parsed;
+}
+
+export async function ssrfSafeFetch(
+  rawUrl: string,
+  options?: { timeoutMs?: number; maxBytes?: number; headers?: Record<string, string> }
+): Promise<{ ok: boolean; status: number; url: string; contentType: string; text: string; truncated: boolean }> {
+  const url = validateExternalUrl(rawUrl);
+  const timeoutMs = options?.timeoutMs ?? 8000;
+  const maxBytes = options?.maxBytes ?? 512_000;
+
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), timeoutMs);
+  try {
+    const res = await fetch(url.toString(), {
+      signal: controller.signal,
+      redirect: "manual",
+      headers: {
+        "User-Agent": "Universal-UIUX-MCP/2.0 (Research Engine; +https://modelcontextprotocol.io)",
+        ...(options?.headers ?? {}),
+      },
+    });
+    if (res.status >= 300 && res.status < 400) {
+      const loc = res.headers.get("location");
+      if (loc) validateExternalUrl(new URL(loc, url).toString());
+    }
+    const buf = Buffer.from(await res.arrayBuffer());
+    const truncated = buf.length > maxBytes;
+    const text = buf.subarray(0, maxBytes).toString("utf-8");
+    return {
+      ok: res.ok,
+      status: res.status,
+      url: url.toString(),
+      contentType: res.headers.get("content-type") || "text/plain",
+      text,
+      truncated,
+    };
+  } finally {
+    clearTimeout(timer);
+  }
+}
+

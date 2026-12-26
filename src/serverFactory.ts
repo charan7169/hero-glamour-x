@@ -30,13 +30,43 @@ import {
   runRetrievalBenchmark,
 } from "./evolution/pipeline.js";
 import { sanitizeUntrustedContent } from "./security/guard.js";
+import {
+  researchWebsites,
+  inspectWebsiteDesign,
+  discoverFreeTemplates,
+  inspectLicensedRepository,
+} from "./research/engine.js";
+import { PatternLibrary, PatternCategory } from "./patterns/library.js";
+import { runDesignExperiment } from "./lab/experimentLab.js";
+import { UserPreferenceStore } from "./preferences/store.js";
+import {
+  executeCommand,
+  generateCreativeDirections,
+} from "./commands/interpreter.js";
 
 let sharedStore: KnowledgeStore | null = null;
+let sharedPatterns: PatternLibrary | null = null;
+let sharedPrefs: UserPreferenceStore | null = null;
+
 export function getSharedKnowledgeStore(): KnowledgeStore {
   if (!sharedStore) {
     sharedStore = new KnowledgeStore();
   }
   return sharedStore;
+}
+
+export function getSharedPatternLibrary(): PatternLibrary {
+  if (!sharedPatterns) {
+    sharedPatterns = new PatternLibrary(getSharedKnowledgeStore());
+  }
+  return sharedPatterns;
+}
+
+export function getSharedPreferenceStore(): UserPreferenceStore {
+  if (!sharedPrefs) {
+    sharedPrefs = new UserPreferenceStore(getSharedKnowledgeStore());
+  }
+  return sharedPrefs;
 }
 
 export const ModeEnum = z.enum([
@@ -489,6 +519,228 @@ export function createMcpServer(): McpServer {
     async ({ limit }) => {
       const store = getSharedKnowledgeStore();
       return { content: [{ type: "text", text: JSON.stringify(store.getAuditLogs(limit), null, 2) }] };
+    }
+  );
+
+  // --- V2.0 Autonomous Research, Patterns, Experiment Lab, Preferences & Command Engine ---
+
+  server.tool(
+    "research_websites",
+    "Discover and safely fetch permitted inspiration, implementation docs, free templates, and component libraries across extensible providers (Awwwards, Codrops, GitHub, Three.js, HTML5 UP, shadcn/ui, etc.).",
+    {
+      query: z.string().min(2),
+      category: z
+        .enum(["creative-inspiration", "creative-implementation", "free-templates", "component-libraries"])
+        .optional(),
+      liveFetch: z.boolean().default(false),
+      maxProviders: z.number().int().min(1).max(10).default(5),
+    },
+    async (args) => {
+      const res = await researchWebsites(args);
+      return { content: [{ type: "text", text: JSON.stringify(res, null, 2) }] };
+    }
+  );
+
+  server.tool(
+    "inspect_website_design",
+    "Extract observed HTML5/CSS AST facts (fonts, hex colors, grid/flex, animation rules, landmarks) and design ideology from a permitted URL or HTML snippet, explicitly noting visual screenshot coverage.",
+    {
+      url: z.string().url().optional(),
+      html: z.string().optional(),
+      screenshotProvided: z.boolean().default(false),
+    },
+    async (args) => {
+      const res = await inspectWebsiteDesign(args);
+      return { content: [{ type: "text", text: JSON.stringify(res, null, 2) }] };
+    }
+  );
+
+  server.tool(
+    "discover_free_templates",
+    "Discover free, permissively licensed website templates (MIT/Apache-2.0/CCA) with verified license and architectural analysis.",
+    {
+      category: z.string().optional(),
+      limit: z.number().int().min(1).max(10).default(5),
+      liveVerify: z.boolean().default(false),
+    },
+    async (args) => {
+      const res = await discoverFreeTemplates(args);
+      return { content: [{ type: "text", text: JSON.stringify(res, null, 2) }] };
+    }
+  );
+
+  server.tool(
+    "inspect_licensed_repository",
+    "Verify a GitHub repository's SPDX license, author, reuse restrictions, and attribution requirements before reusing any implementation pattern.",
+    {
+      repoOrUrl: z.string().min(3),
+    },
+    async ({ repoOrUrl }) => {
+      const res = await inspectLicensedRepository(repoOrUrl);
+      return { content: [{ type: "text", text: JSON.stringify(res, null, 2) }] };
+    }
+  );
+
+  server.tool(
+    "retrieve_implementation_patterns",
+    "Search the persistent SQLite library of tested creative implementation patterns by query, category, and target industry.",
+    {
+      query: z.string().optional(),
+      category: z
+        .enum([
+          "hero-sections", "navigation-systems", "cinematic-preloaders", "editorial-layouts",
+          "horizontal-scrolling", "scroll-driven-3d", "rotating-objects", "exploded-3d-views",
+          "camera-fly-throughs", "shader-transitions", "image-distortion", "kinetic-typography",
+          "interactive-galleries", "audio-interfaces", "product-showcases", "portfolio-layouts",
+          "mobile-interactions", "page-transitions", "microinteractions", "accessible-animation",
+        ])
+        .optional(),
+      industry: z.string().optional(),
+      limit: z.number().int().min(1).max(20).default(6),
+    },
+    async ({ query, category, industry, limit }) => {
+      const lib = getSharedPatternLibrary();
+      const hits = lib.searchPatterns({ query, category: category as PatternCategory | undefined, industry, limit });
+      return { content: [{ type: "text", text: JSON.stringify(hits, null, 2) }] };
+    }
+  );
+
+  server.tool(
+    "run_design_experiment",
+    "Execute a sandboxed design prototype experiment, validate security boundaries, evaluate via layered AST analysis, and persist validated patterns (or document failures).",
+    {
+      name: z.string().min(2),
+      category: z
+        .enum([
+          "hero-sections", "navigation-systems", "cinematic-preloaders", "editorial-layouts",
+          "horizontal-scrolling", "scroll-driven-3d", "rotating-objects", "exploded-3d-views",
+          "camera-fly-throughs", "shader-transitions", "image-distortion", "kinetic-typography",
+          "interactive-galleries", "audio-interfaces", "product-showcases", "portfolio-layouts",
+          "mobile-interactions", "page-transitions", "microinteractions", "accessible-animation",
+        ])
+        .default("scroll-driven-3d"),
+      mode: ModeEnum,
+      code: z.string().min(10),
+      suitableIndustries: z.array(z.string()).optional(),
+    },
+    async ({ name, category, mode, code, suitableIndustries }) => {
+      const res = runDesignExperiment({
+        store: getSharedKnowledgeStore(),
+        patterns: getSharedPatternLibrary(),
+        name,
+        category: category as PatternCategory,
+        mode,
+        code,
+        suitableIndustries,
+      });
+      return { content: [{ type: "text", text: JSON.stringify(res, null, 2) }] };
+    }
+  );
+
+  server.tool(
+    "update_user_preferences",
+    "Persistently store, edit, enable/disable, or remove global or project-scoped user design preferences.",
+    {
+      action: z.enum(["set", "toggle", "remove"]).default("set"),
+      id: z.string().optional(),
+      scope: z.enum(["global", "project"]).default("global"),
+      projectId: z.string().optional(),
+      key: z.string().optional(),
+      value: z.string().optional(),
+      source: z.enum(["approved", "rejected", "feedback", "explicit"]).default("explicit"),
+      contextualRule: z.enum(["always", "creative-showcase-only"]).optional(),
+      enabled: z.boolean().default(true),
+    },
+    async (args) => {
+      const prefs = getSharedPreferenceStore();
+      if (args.action === "toggle" && args.id) {
+        return { content: [{ type: "text", text: JSON.stringify({ updated: prefs.togglePreference(args.id, args.enabled) }) }] };
+      }
+      if (args.action === "remove" && args.id) {
+        return { content: [{ type: "text", text: JSON.stringify({ removed: prefs.removePreference(args.id) }) }] };
+      }
+      if (!args.key || !args.value) {
+        throw new Error("key and value are required when action is 'set'.");
+      }
+      const saved = prefs.setPreference({
+        id: args.id,
+        scope: args.scope,
+        projectId: args.projectId,
+        key: args.key,
+        value: args.value,
+        source: args.source,
+        contextualRule: args.contextualRule,
+        enabled: args.enabled,
+      });
+      return { content: [{ type: "text", text: JSON.stringify(saved, null, 2) }] };
+    }
+  );
+
+  server.tool(
+    "list_user_preferences",
+    "Inspect persisted user preferences and see how they resolve contextually for a given industry/project.",
+    {
+      industry: z.string().default("general"),
+      projectId: z.string().optional(),
+    },
+    async ({ industry, projectId }) => {
+      const prefs = getSharedPreferenceStore();
+      return { content: [{ type: "text", text: JSON.stringify(prefs.resolveForContext(industry, projectId ?? null), null, 2) }] };
+    }
+  );
+
+  server.tool(
+    "generate_creative_directions",
+    "Synthesize 3 distinct, non-repetitive creative directions for a client brief using RAG knowledge, implementation patterns, and contextual user preferences.",
+    {
+      brief: z.string().min(5),
+      industry: z.string().min(2),
+      audience: z.string().default("General web & mobile users"),
+      projectId: z.string().optional(),
+    },
+    async ({ brief, industry, audience, projectId }) => {
+      const res = generateCreativeDirections({
+        brief,
+        industry,
+        audience,
+        projectId: projectId ?? null,
+        store: getSharedKnowledgeStore(),
+        patterns: getSharedPatternLibrary(),
+        prefs: getSharedPreferenceStore(),
+      });
+      return { content: [{ type: "text", text: JSON.stringify(res, null, 2) }] };
+    }
+  );
+
+  server.tool(
+    "interpret_and_execute_command",
+    "Interpret a natural-language learning, research, evaluation, or synthesis command into a structured execution plan and run supported tools.",
+    {
+      command: z.string().min(4),
+      liveFetch: z.boolean().default(false),
+    },
+    async ({ command, liveFetch }) => {
+      const res = await executeCommand({
+        command,
+        store: getSharedKnowledgeStore(),
+        patterns: getSharedPatternLibrary(),
+        prefs: getSharedPreferenceStore(),
+        liveFetch,
+      });
+      return { content: [{ type: "text", text: JSON.stringify(res, null, 2) }] };
+    }
+  );
+
+  server.tool(
+    "create_learning_goal",
+    "Record a persistent learning goal targeting a specific design or engineering capability.",
+    {
+      goal: z.string().min(5),
+      targetCapability: z.string().min(3),
+    },
+    async ({ goal, targetCapability }) => {
+      const res = getSharedPreferenceStore().createLearningGoal(goal, targetCapability);
+      return { content: [{ type: "text", text: JSON.stringify(res, null, 2) }] };
     }
   );
 

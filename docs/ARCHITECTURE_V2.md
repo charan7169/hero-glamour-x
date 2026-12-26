@@ -93,3 +93,29 @@ flowchart TD
 ### Rollback Procedures
 - **Knowledge Base Rollback**: Call `rollback_knowledge_version` with the pre-change `snapshotVersion` returned by `review_knowledge_proposal` (or logged in `audit_logs`).
 - **Code / Deployment Rollback**: Because v2 is isolated on `feat/design-intelligence-v2`, `git checkout main` or redeploying `main` restores v1 immediately with zero data impact.
+
+---
+
+## 7. V2.0 Autonomous Research, Patterns, Lab, Preferences & Antigravity Integration
+
+### Research Providers (`src/research/engine.ts`)
+- **Creative Inspiration**: Awwwards, Cosmos.so, Siteinspire, Godly, Behance, Dribbble, Hover States, Curated.design, Lapa Ninja, Are.na, CSS Design Awards, Land-book, One Page Love, Muzli, Designspiration.
+- **Creative Implementation**: Codrops, GitHub Open Source, CodePen, StackBlitz, Three.js Examples, React Three Fiber Docs, GSAP Docs, Shadertoy, MDN Web Docs, web.dev, Motion Docs.
+- **Free Templates & Component Libraries**: HTML5 UP, Webflow Cloneables, Start Bootstrap, Astro Themes, ThemeWagon Free, Cruip Open Templates, Creative Tim Free, shadcn/ui, React Bits, Aceternity UI, Magic UI, Radix UI, Headless UI.
+- Extensible at runtime via `registerResearchProvider(provider)`.
+
+### Example Natural-Language Commands (`interpret_and_execute_command`)
+- `"Learn advanced scroll-driven WebGL animation from Awwwards and Codrops."`
+- `"Study five free portfolio templates and learn their architecture."`
+- `"Remember my design preferences."`
+- `"Improve your ability to evaluate WebGL resource cleanup."`
+- `"Build a website using the best relevant knowledge you have learned."`
+
+### Antigravity Integration & Honest Execution Boundaries
+- **Executed by MCP Server**: SQLite hybrid RAG storage & retrieval, pattern library, user preference resolution, AST/CSS/JS layered static evaluation, SSRF-safe HTTP fetching, GitHub license verification, sandboxed experiment evaluation, proposal approval/rollback, and management dashboard (`GET /dashboard`).
+- **Executed by Host / Antigravity Agent**: Live Playwright/Chromium browser rendering, screenshot capture, vision-based visual inspection, and terminal/git operations. The MCP server never claims to retrain the underlying LLM or inspect visuals from HTML alone when screenshots were not supplied.
+
+### Known Limitations
+- Local 128-dim semantic+subword embeddings run zero-cost offline; plugging in a remote neural embedding model is optional via `computeLocalEmbedding` extension.
+- Android Kotlin evaluation uses heuristics until a Gradle/Kotlin compiler AST plugin is attached (`kotlin-ast-compiler` is explicitly reported in `untestedAreas`).
+- Live external provider fetches depend on outbound internet access and public rate limits; permissive curated fallbacks activate when offline.
