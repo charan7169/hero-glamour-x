@@ -11,17 +11,12 @@ import {
   getSharedPreferenceStore,
   getSharedOAuthProvider,
 } from "./serverFactory.js";
-import { DESIGN_MODES, DesignModeId, buildDesignSystemSpec } from "./modes.js";
-import { generateScaffold } from "./scaffolds.js";
-import { auditUiCode } from "./auditor.js";
-import { evaluateUiLayered } from "./evaluation/layeredEvaluator.js";
+import { DESIGN_MODES } from "./modes.js";
 import {
   runRetrievalBenchmark,
   listProposals,
-  reviewKnowledgeProposal,
 } from "./evolution/pipeline.js";
 import { listResearchProviders } from "./research/engine.js";
-import { executeCommand } from "./commands/interpreter.js";
 import {
   SlidingWindowRateLimiter,
   verifyBearerOrApiKey,
@@ -29,9 +24,16 @@ import {
   getClientIp,
 } from "./security/guard.js";
 import { extractBearerToken, AuthContext } from "./security/oauth21.js";
-import { generatePixazoAssetWithFallback, generateLtxVideo } from "./pixazo.js";
-import { GENERATOR_LIMITS, buildPromoStoryboard, buildFfmpegCommands } from "./videoPipeline.js";
-import { selectWebsiteTemplate } from "./templates.js";
+import { GENERATOR_LIMITS } from "./videoPipeline.js";
+import {
+  buildOpenApiFromRegistry,
+  executeRegisteredTool,
+  getToolByName,
+  getToolByRestRoute,
+  ExecutionContext,
+  PermissionDeniedError,
+  InputValidationError,
+} from "./registry/toolRegistry.js";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const PORT = Number(process.env.PORT || 3000);
@@ -97,137 +99,24 @@ function authenticateRequest(req: http.IncomingMessage, baseUrl: string): AuthCo
   };
 }
 
-function buildOpenApiSpec(baseUrl: string) {
+function parseQueryArgs(params: URLSearchParams): Record<string, unknown> {
+  const out: Record<string, unknown> = {};
+  for (const [k, v] of params.entries()) {
+    if (v === "true") out[k] = true;
+    else if (v === "false") out[k] = false;
+    else if (/^-?\d+(\.\d+)?$/.test(v)) out[k] = Number(v);
+    else out[k] = v;
+  }
+  return out;
+}
+
+function toExecutionContext(authCtx: AuthContext | null, transport: "mcp" | "rest"): ExecutionContext {
   return {
-    openapi: "3.1.0",
-    info: {
-      title: "Universal UI/UX & AI Promo Video API",
-      version: "2.4.0",
-      description: "Cloud API for website template selection, multi-ratio AI video storyboarding, tool limit checks, phone-safe ffmpeg commands, and UI scaffolds.",
-    },
-    servers: [{ url: baseUrl }],
-    paths: {
-      "/api/template": {
-        post: {
-          operationId: "selectWebsiteTemplate",
-          summary: "Select best free dynamic or standard static website template",
-          requestBody: {
-            required: true,
-            content: {
-              "application/json": {
-                schema: {
-                  type: "object",
-                  required: ["prompt"],
-                  properties: {
-                    prompt: { type: "string" },
-                    websiteType: { type: "string", enum: ["scroll-video-showcase", "saas-landing", "3d-interactive", "portfolio-agency", "ecommerce-product", "dashboard-app"] },
-                    dynamicPreference: { type: "string", enum: ["free-dynamic", "standard-static", "auto"] },
-                    brandName: { type: "string" },
-                    includeVideoSnippet: { type: "boolean" },
-                  },
-                },
-              },
-            },
-          },
-          responses: { "200": { description: "Template recommendation" } },
-        },
-      },
-      "/api/limits": {
-        get: {
-          operationId: "lookupToolLimits",
-          summary: "Get verified free/paid limits for AI video/image generators",
-          responses: { "200": { description: "Limits list" } },
-        },
-      },
-      "/api/storyboard": {
-        post: {
-          operationId: "planPromoStoryboard",
-          summary: "Build a keyframe-first 16:9 + 9:16 promo video storyboard",
-          requestBody: {
-            required: true,
-            content: {
-              "application/json": {
-                schema: {
-                  type: "object",
-                  required: ["productName", "exactModel", "fixedProductFacts", "shots"],
-                  properties: {
-                    productName: { type: "string" },
-                    exactModel: { type: "string" },
-                    targetRatios: { type: "array", items: { type: "string" } },
-                    fixedProductFacts: { type: "array", items: { type: "string" } },
-                    allowTextOnVideo: { type: "boolean" },
-                    strictestClipMaxSec: { type: "number" },
-                    shots: {
-                      type: "array",
-                      items: {
-                        type: "object",
-                        required: ["name", "durationSec", "cameraMove", "productDetail", "scrollStopTitle"],
-                        properties: {
-                          name: { type: "string" },
-                          durationSec: { type: "number" },
-                          cameraMove: { type: "string" },
-                          productDetail: { type: "string" },
-                          scrollStopTitle: { type: "string" },
-                          scrollStopSubtitle: { type: "string" },
-                        },
-                      },
-                    },
-                  },
-                },
-              },
-            },
-          },
-          responses: { "200": { description: "Storyboard JSON" } },
-        },
-      },
-      "/api/ffmpeg": {
-        post: {
-          operationId: "buildFfmpegPipeline",
-          summary: "Generate phone-compatible yuv420p H.264 ffmpeg commands",
-          requestBody: {
-            required: true,
-            content: {
-              "application/json": {
-                schema: {
-                  type: "object",
-                  required: ["operation", "inputs"],
-                  properties: {
-                    operation: { type: "string", enum: ["stitch_xfade", "blur_fill_916", "extract_frame", "probe_video"] },
-                    inputs: { type: "array", items: { type: "string" } },
-                    output: { type: "string" },
-                  },
-                },
-              },
-            },
-          },
-          responses: { "200": { description: "FFmpeg command" } },
-        },
-      },
-      "/api/scaffold": {
-        post: {
-          operationId: "generateUiScaffold",
-          summary: "Generate Web or Android Compose UI starter code",
-          requestBody: {
-            required: true,
-            content: {
-              "application/json": {
-                schema: {
-                  type: "object",
-                  required: ["mode", "target"],
-                  properties: {
-                    mode: { type: "string", enum: ["anti-ai-slop", "cinematic-scroll", "spatial-bento", "interactive-3d"] },
-                    target: { type: "string", enum: ["web-html", "web-react", "android-compose"] },
-                    brandName: { type: "string" },
-                    accentColor: { type: "string" },
-                  },
-                },
-              },
-            },
-          },
-          responses: { "200": { description: "Starter code" } },
-        },
-      },
-    },
+    transport,
+    authType: authCtx?.authType ?? "api-key",
+    actor: authCtx?.subject ?? "authenticated-client",
+    callerProjectId: authCtx?.allowedProjectId ?? null,
+    scopes: authCtx?.scopes ?? [],
   };
 }
 
@@ -559,14 +448,20 @@ const server = http.createServer(async (req, res) => {
     }
 
     if (url.pathname === "/oauth/token" && req.method === "POST") {
+      res.setHeader("Cache-Control", "no-store");
+      res.setHeader("Pragma", "no-cache");
       try {
         const body = await readFormOrJsonBody(req);
         let clientId = body.client_id ? String(body.client_id) : "";
+        let clientSecret = body.client_secret ? String(body.client_secret) : "";
         const basic = req.headers.authorization || "";
-        if (!clientId && basic.startsWith("Basic ")) {
+        if (basic.startsWith("Basic ")) {
           const decoded = Buffer.from(basic.slice(6), "base64").toString("utf-8");
           const sep = decoded.indexOf(":");
-          if (sep > 0) clientId = decoded.slice(0, sep);
+          if (sep > 0) {
+            if (!clientId) clientId = decodeURIComponent(decoded.slice(0, sep));
+            if (!clientSecret) clientSecret = decodeURIComponent(decoded.slice(sep + 1));
+          }
         }
 
         const grantType = String(body.grant_type || "");
@@ -586,13 +481,24 @@ const server = http.createServer(async (req, res) => {
           const tokens = oauth.rotateRefreshToken({
             refreshToken: String(body.refresh_token || ""),
             clientId: clientId || undefined,
+            clientSecret: clientSecret || undefined,
+            scope: body.scope ? String(body.scope) : undefined,
+            resource: body.resource ? String(body.resource) : undefined,
           });
           sendJson(req, res, 200, tokens);
           return;
         }
         sendJson(req, res, 400, { error: "unsupported_grant_type" });
       } catch (err: any) {
-        sendJson(req, res, 400, { error: "invalid_grant", error_description: err?.message });
+        const msg = String(err?.message || "");
+        const errorCode = msg.startsWith("invalid_client")
+          ? "invalid_client"
+          : msg.startsWith("invalid_scope")
+          ? "invalid_scope"
+          : msg.startsWith("invalid_target")
+          ? "invalid_target"
+          : "invalid_grant";
+        sendJson(req, res, 400, { error: errorCode, error_description: msg });
       }
       return;
     }
@@ -630,6 +536,8 @@ const server = http.createServer(async (req, res) => {
       const mcp = createMcpServer({
         callerProjectId: authCtx?.allowedProjectId ?? null,
         actor: authCtx?.subject ?? "authenticated-client",
+        authType: authCtx?.authType ?? "api-key",
+        scopes: authCtx?.scopes ?? [],
       });
       const transport = new StreamableHTTPServerTransport({ sessionIdGenerator: undefined });
       res.on("close", () => {
@@ -642,7 +550,7 @@ const server = http.createServer(async (req, res) => {
     }
 
     if (url.pathname === "/openapi.json") {
-      sendJson(req, res, 200, buildOpenApiSpec(baseUrl));
+      sendJson(req, res, 200, buildOpenApiFromRegistry(baseUrl));
       return;
     }
 
@@ -683,83 +591,71 @@ const server = http.createServer(async (req, res) => {
       return;
     }
 
-    if (url.pathname === "/api/modes" && req.method === "GET") {
-      sendJson(req, res, 200, Object.values(DESIGN_MODES));
+    // Unified REST v2 dispatcher backed by the shared TOOL_REGISTRY
+    const v2Tool = getToolByRestRoute(req.method || "GET", url.pathname);
+    if (v2Tool) {
+      try {
+        const rawArgs =
+          req.method === "GET"
+            ? parseQueryArgs(url.searchParams)
+            : await readFormOrJsonBody(req);
+        const result = await executeRegisteredTool(v2Tool, rawArgs, toExecutionContext(authCtx, "rest"));
+        sendJson(req, res, 200, result);
+      } catch (err: any) {
+        if (err instanceof PermissionDeniedError) {
+          sendJson(req, res, 403, { error: "forbidden", error_description: err.message });
+          return;
+        }
+        if (err instanceof InputValidationError) {
+          sendJson(req, res, 400, { error: "validation_error", error_description: err.message });
+          return;
+        }
+        throw err;
+      }
       return;
     }
 
-    if (url.pathname === "/api/limits" && req.method === "GET") {
-      sendJson(req, res, 200, Object.values(GENERATOR_LIMITS));
-      return;
-    }
-
-    if (url.pathname === "/api/knowledge/benchmark" && req.method === "GET") {
-      sendJson(req, res, 200, runRetrievalBenchmark(getSharedKnowledgeStore(), 3));
-      return;
-    }
-
-    if (req.method === "POST") {
-      const body = await readFormOrJsonBody(req);
-      if (url.pathname === "/api/template") {
-        sendJson(req, res, 200, selectWebsiteTemplate(body));
-        return;
-      }
-      if (url.pathname === "/api/design-system") {
-        sendJson(req, res, 200, buildDesignSystemSpec({ mode: body.mode as DesignModeId, platform: body.platform || "both", brandName: body.brandName, accentColor: body.accentColor, brandTone: body.brandTone }));
-        return;
-      }
-      if (url.pathname === "/api/scaffold") {
-        const scaffold = generateScaffold(body);
-        sendJson(req, res, 200, scaffold);
-        return;
-      }
-      if (url.pathname === "/api/storyboard") {
-        sendJson(req, res, 200, buildPromoStoryboard(body));
-        return;
-      }
-      if (url.pathname === "/api/ffmpeg") {
-        sendJson(req, res, 200, buildFfmpegCommands(body));
-        return;
-      }
-      if (url.pathname === "/api/audit") {
-        sendJson(req, res, 200, auditUiCode(body));
-        return;
-      }
-      if (url.pathname === "/api/evaluate") {
-        const store = getSharedKnowledgeStore();
-        const profile = body.projectId ? store.getProjectProfile(body.projectId) : null;
-        sendJson(req, res, 200, evaluateUiLayered({ code: body.code, mode: body.mode, platform: body.platform || "web", projectProfile: profile, browserTelemetry: body.browserTelemetry }));
-        return;
-      }
-      if (url.pathname === "/api/knowledge/retrieve") {
-        sendJson(req, res, 200, getSharedKnowledgeStore().retrieveHybrid(body));
-        return;
-      }
-      if (url.pathname === "/api/command") {
-        const resCmd = await executeCommand({
-          command: body.command,
-          store: getSharedKnowledgeStore(),
-          patterns: getSharedPatternLibrary(),
-          prefs: getSharedPreferenceStore(),
-          liveFetch: Boolean(body.liveFetch),
-        });
-        sendJson(req, res, 200, resCmd);
-        return;
-      }
-      if (url.pathname === "/api/proposals/review") {
-        sendJson(req, res, 200, reviewKnowledgeProposal(getSharedKnowledgeStore(), body));
-        return;
-      }
-      if (url.pathname === "/api/knowledge/rollback") {
-        sendJson(req, res, 200, getSharedKnowledgeStore().rollbackToSnapshot(body.snapshotVersion, body.actor || "dashboard"));
-        return;
-      }
-      if (url.pathname === "/api/asset") {
-        sendJson(req, res, 200, await generatePixazoAssetWithFallback(body));
-        return;
-      }
-      if (url.pathname === "/api/video") {
-        sendJson(req, res, 200, await generateLtxVideo(body));
+    // Legacy REST aliases routed through the exact same shared registry & permission/validation engine
+    const legacyRouteMap: Record<string, string> = {
+      "GET /api/modes": "list_design_modes",
+      "GET /api/limits": "tool_limits_lookup",
+      "GET /api/knowledge/benchmark": "benchmark_retrieval",
+      "POST /api/template": "select_website_template",
+      "POST /api/design-system": "get_design_system",
+      "POST /api/scaffold": "generate_ui_scaffold",
+      "POST /api/storyboard": "plan_promo_storyboard",
+      "POST /api/ffmpeg": "build_ffmpeg_pipeline",
+      "POST /api/audit": "audit_ui_code",
+      "POST /api/evaluate": "evaluate_ui_layered",
+      "POST /api/knowledge/retrieve": "retrieve_design_knowledge",
+      "POST /api/command": "interpret_and_execute_command",
+      "POST /api/proposals/review": "review_knowledge_proposal",
+      "POST /api/knowledge/rollback": "rollback_knowledge_version",
+      "POST /api/asset": "generate_native_ai_asset",
+      "POST /api/video": "generate_ltx_video",
+    };
+    const legacyToolName = legacyRouteMap[`${req.method} ${url.pathname}`];
+    if (legacyToolName) {
+      const def = getToolByName(legacyToolName);
+      if (def) {
+        try {
+          const rawArgs =
+            req.method === "GET"
+              ? parseQueryArgs(url.searchParams)
+              : await readFormOrJsonBody(req);
+          const result = await executeRegisteredTool(def, rawArgs, toExecutionContext(authCtx, "rest"));
+          sendJson(req, res, 200, result);
+        } catch (err: any) {
+          if (err instanceof PermissionDeniedError) {
+            sendJson(req, res, 403, { error: "forbidden", error_description: err.message });
+            return;
+          }
+          if (err instanceof InputValidationError) {
+            sendJson(req, res, 400, { error: "validation_error", error_description: err.message });
+            return;
+          }
+          throw err;
+        }
         return;
       }
     }

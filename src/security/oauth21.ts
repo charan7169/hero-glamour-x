@@ -368,7 +368,13 @@ export class OAuth21Provider {
     });
   }
 
-  public rotateRefreshToken(params: { refreshToken: string; clientId?: string }) {
+  public rotateRefreshToken(params: {
+    refreshToken: string;
+    clientId?: string;
+    clientSecret?: string;
+    scope?: string;
+    resource?: string;
+  }) {
     const refreshHash = sha256Hex(params.refreshToken);
     const row = this.store
       .getRawDb()
@@ -382,6 +388,38 @@ export class OAuth21Provider {
       throw new Error("invalid_grant: client_id mismatch.");
     }
 
+    const clientRow = this.store
+      .getRawDb()
+      .prepare("SELECT client_secret_hash, token_endpoint_auth_method FROM oauth_clients WHERE client_id = ?")
+      .get(String(row.client_id)) as Record<string, unknown> | undefined;
+    if (clientRow?.client_secret_hash) {
+      if (!params.clientSecret) {
+        throw new Error("invalid_client: Missing client_secret for confidential client.");
+      }
+      const a = Buffer.from(sha256Hex(params.clientSecret));
+      const b = Buffer.from(String(clientRow.client_secret_hash));
+      if (a.length !== b.length || !crypto.timingSafeEqual(a, b)) {
+        throw new Error("invalid_client: Invalid client_secret.");
+      }
+    }
+
+    const grantedScope = String(row.scope);
+    let nextScope = grantedScope;
+    if (params.scope && params.scope.trim()) {
+      const grantedSet = new Set(grantedScope.split(/\s+/).filter(Boolean));
+      const requested = params.scope.trim().split(/\s+/).filter(Boolean);
+      const unauthorized = requested.filter((s) => !grantedSet.has(s));
+      if (unauthorized.length > 0) {
+        throw new Error(`invalid_scope: Requested scope exceeds original grant (${unauthorized.join(", ")}).`);
+      }
+      nextScope = requested.join(" ");
+    }
+
+    const storedResource = String(row.resource);
+    if (params.resource && params.resource !== storedResource && params.resource !== storedResource.replace(/\/mcp$/, "")) {
+      throw new Error("invalid_target: Resource mismatch on refresh.");
+    }
+
     return this.store.withTransaction(() => {
       // Rotate: revoke old refresh token and its paired access token
       this.store.getRawDb().prepare("UPDATE oauth_tokens SET revoked = 1 WHERE token_hash = ?").run(refreshHash);
@@ -390,8 +428,8 @@ export class OAuth21Provider {
       }
       return this.mintTokenPair({
         clientId: String(row.client_id),
-        resource: String(row.resource),
-        scope: String(row.scope),
+        resource: storedResource,
+        scope: nextScope,
         subject: String(row.subject),
         allowedProjectId: row.allowed_project_id ? String(row.allowed_project_id) : null,
       });
