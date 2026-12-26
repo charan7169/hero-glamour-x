@@ -102,29 +102,86 @@ export async function researchWebsites(params: {
     providerId: string;
     url: string;
     fetched: boolean;
-    sanitizedExcerpt?: string;
+    discoveredItems: Array<{ title: string; url: string; summary: string; licenseHint: string }>;
     error?: string;
     untrustedSource: true;
   }> = [];
 
   if (params.liveFetch) {
     for (const { provider } of candidates) {
-      const targetUrl = provider.feedOrApiUrl && provider.id !== "github" ? provider.feedOrApiUrl : provider.baseUrl;
       try {
+        if (provider.id === "github") {
+          const ghUrl = `https://api.github.com/search/repositories?q=${encodeURIComponent(params.query)}&sort=stars&per_page=4`;
+          const res = await ssrfSafeFetch(ghUrl, { timeoutMs: 6000, headers: { Accept: "application/vnd.github+json" } });
+          const data = JSON.parse(res.text) as { items?: Array<Record<string, any>> };
+          const items = (data.items || []).map((repo) => ({
+            title: String(repo.full_name),
+            url: String(repo.html_url),
+            summary: sanitizeUntrustedContent(String(repo.description || "GitHub repo"), repo.html_url).safeText,
+            licenseHint: String(repo.license?.spdx_id || "UNVERIFIED"),
+          }));
+          liveFindings.push({ providerId: "github", url: ghUrl, fetched: res.ok, discoveredItems: items, untrustedSource: true });
+          continue;
+        }
+
+        if (provider.id === "codrops") {
+          const rssUrl = "https://tympanus.net/codrops/feed/";
+          const res = await ssrfSafeFetch(rssUrl, { timeoutMs: 6000, maxBytes: 240_000 });
+          const itemMatches = Array.from(res.text.matchAll(/<item>([\s\S]*?)<\/item>/gi)).slice(0, 12);
+          const parsedItems = itemMatches
+            .map((m) => {
+              const title = (m[1].match(/<title>(?:<!\[CDATA\[)?([\s\S]*?)(?:\]\]>)?<\/title>/i)?.[1] || "").trim();
+              const link = (m[1].match(/<link>([\s\S]*?)<\/link>/i)?.[1] || "").trim();
+              return {
+                title,
+                url: link,
+                summary: sanitizeUntrustedContent(title, link).safeText,
+                licenseHint: "Codrops tutorial/demo — check per-repo MIT license",
+              };
+            })
+            .filter((it) => it.title && (qTokens.some((t) => it.title.toLowerCase().includes(t)) || qTokens.length === 0))
+            .slice(0, 4);
+          liveFindings.push({ providerId: "codrops", url: rssUrl, fetched: res.ok, discoveredItems: parsedItems, untrustedSource: true });
+          continue;
+        }
+
+        if (provider.id === "mdn") {
+          const mdnUrl = `https://developer.mozilla.org/api/v1/search?q=${encodeURIComponent(params.query)}&locale=en-US`;
+          const res = await ssrfSafeFetch(mdnUrl, { timeoutMs: 6000, maxBytes: 180_000 });
+          const data = JSON.parse(res.text) as { documents?: Array<Record<string, any>> };
+          const items = (data.documents || []).slice(0, 4).map((d) => ({
+            title: String(d.title || ""),
+            url: `https://developer.mozilla.org${String(d.mdn_url || "")}`,
+            summary: sanitizeUntrustedContent(String(d.summary || ""), `https://developer.mozilla.org${String(d.mdn_url || "")}`).safeText,
+            licenseHint: "CC-BY-SA 2.5 / MIT code samples",
+          }));
+          liveFindings.push({ providerId: "mdn", url: mdnUrl, fetched: res.ok, discoveredItems: items, untrustedSource: true });
+          continue;
+        }
+
+        const targetUrl = provider.feedOrApiUrl || provider.baseUrl;
         const res = await ssrfSafeFetch(targetUrl, { timeoutMs: 5000, maxBytes: 120_000 });
-        const wrapped = sanitizeUntrustedContent(res.text.slice(0, 1800), res.url);
+        const titleMatch = res.text.match(/<title[^>]*>([\s\S]*?)<\/title>/i)?.[1]?.trim() || provider.name;
         liveFindings.push({
           providerId: provider.id,
           url: res.url,
           fetched: res.ok,
-          sanitizedExcerpt: wrapped.safeText,
+          discoveredItems: [
+            {
+              title: titleMatch,
+              url: res.url,
+              summary: sanitizeUntrustedContent(titleMatch, res.url).safeText,
+              licenseHint: provider.licensingNote,
+            },
+          ],
           untrustedSource: true,
         });
       } catch (err: any) {
         liveFindings.push({
           providerId: provider.id,
-          url: targetUrl,
+          url: provider.feedOrApiUrl || provider.baseUrl,
           fetched: false,
+          discoveredItems: [],
           error: err?.message || "Fetch blocked or unavailable",
           untrustedSource: true,
         });

@@ -25,6 +25,7 @@ import {
   SlidingWindowRateLimiter,
   verifyBearerOrApiKey,
   resolveCorsOrigin,
+  getClientIp,
 } from "./security/guard.js";
 import { generatePixazoAssetWithFallback, generateLtxVideo } from "./pixazo.js";
 import { GENERATOR_LIMITS, buildPromoStoryboard, buildFfmpegCommands } from "./videoPipeline.js";
@@ -389,7 +390,7 @@ const server = http.createServer(async (req, res) => {
     return;
   }
 
-  const clientIp = (req.headers["x-forwarded-for"] as string)?.split(",")[0]?.trim() || req.socket.remoteAddress || "unknown";
+  const clientIp = getClientIp(req);
   const rate = rateLimiter.check(clientIp);
   res.setHeader("X-RateLimit-Remaining", String(rate.remaining));
   if (!rate.allowed) {
@@ -401,10 +402,11 @@ const server = http.createServer(async (req, res) => {
   const proto = (req.headers["x-forwarded-proto"] as string) || "http";
   const baseUrl = `${proto}://${req.headers.host || `localhost:${PORT}`}`;
 
-  if (url.pathname === "/mcp" || url.pathname.startsWith("/api/")) {
+  // Fail-closed authentication for /mcp, /api/*, and /dashboard
+  if (url.pathname === "/mcp" || url.pathname.startsWith("/api/") || url.pathname === "/dashboard") {
     const auth = verifyBearerOrApiKey(req);
     if (!auth.authorized) {
-      sendJson(req, res, 401, { error: auth.reason });
+      sendJson(req, res, auth.statusCode || 401, { error: auth.reason });
       return;
     }
   }

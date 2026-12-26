@@ -1,0 +1,36 @@
+{
+  "runtimeVerified": true,
+  "browserEngine": "playwright-chromium",
+  "viewportsTested": [
+    "1440x900",
+    "768x1024",
+    "390x844"
+  ],
+  "screenshotPaths": [
+    "docs\\evidence\\screenshots\\desktop-1440x900.png",
+    "docs\\evidence\\screenshots\\tablet-768x1024.png",
+    "docs\\evidence\\screenshots\\mobile-390x844.png"
+  ],
+  "consoleErrors": [],
+  "pageErrors": [],
+  "metrics": {
+    "domContentLoadedMs": 93,
+    "loadMs": 94,
+    "horizontalOverflowDesktopPx": 0,
+    "horizontalOverflowMobilePx": 0,
+    "smallTapTargetsMobile": 0,
+    "missingAltImages": 0,
+    "h1Count": 1,
+    "scrollWorked": true,
+    "keyboardTabFocused": false,
+    "reducedMotionChecked": true,
+    "webglDetected": false,
+    "webglContextRecovered": null
+  },
+  "observedFacts": [
+    "Captured 3 real Playwright screenshots (1440x900, 768x1024, 390x844).",
+    "Desktop overflow: 0px; Mobile overflow: 0px.",
+    "Mobile tap targets < 44px: 0; Console errors: 0.",
+    "No WebGL canvas detected on page."
+  ]
+}

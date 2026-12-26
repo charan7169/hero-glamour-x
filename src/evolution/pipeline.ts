@@ -6,8 +6,9 @@ import {
   EvolutionProposal,
   KnowledgeItem,
   assessSourceCredibility,
+  computeScopedId,
 } from "../knowledge/store.js";
-import { redactSecrets } from "../security/guard.js";
+import { redactDeep } from "../security/guard.js";
 
 export interface ProposeUpdateInput {
   itemId?: string;
@@ -36,12 +37,13 @@ export function proposeKnowledgeUpdate(
   duplicateCheck: ReturnType<KnowledgeStore["findDuplicateByHashOrSimilarity"]>;
   conflicts: string[];
 } {
-  const cleanTitle = redactSecrets(input.title).sanitized;
-  const cleanContent = redactSecrets(input.content).sanitized;
-  const projectId = input.projectId ?? null;
+  const cleanInput = redactDeep(input).value;
+  const cleanTitle = cleanInput.title;
+  const cleanContent = cleanInput.content;
+  const projectId = cleanInput.projectId ?? null;
 
   const duplicateCheck = store.findDuplicateByHashOrSimilarity(cleanTitle, cleanContent, projectId);
-  if (input.action === "add" && duplicateCheck.exactDuplicateId) {
+  if (cleanInput.action === "add" && duplicateCheck.exactDuplicateId) {
     store.logAudit("proposal_deduplicated", "pipeline", projectId, {
       duplicateOf: duplicateCheck.exactDuplicateId,
       title: cleanTitle,
@@ -54,18 +56,19 @@ export function proposeKnowledgeUpdate(
     };
   }
 
-  const conflicts = store.detectConflicts(cleanTitle, cleanContent, input.category, projectId);
-  const credibilityScore = assessSourceCredibility(input.sourceUrl, input.provenance);
-  const confidence = Math.max(0.1, Math.min(1, input.confidence ?? credibilityScore));
+  const conflicts = store.detectConflicts(cleanTitle, cleanContent, cleanInput.category, projectId);
+  const credibilityScore = assessSourceCredibility(cleanInput.sourceUrl, cleanInput.provenance);
+  const confidence = Math.max(0.1, Math.min(1, cleanInput.confidence ?? credibilityScore));
 
   const itemId =
-    input.itemId ??
-    `${input.category.slice(0, 4)}-${crypto.createHash("sha1").update(cleanTitle).digest("hex").slice(0, 8)}`;
+    cleanInput.itemId ??
+    `${cleanInput.category.slice(0, 4)}-${crypto.createHash("sha1").update(cleanTitle).digest("hex").slice(0, 8)}`;
 
+  const scopedId = computeScopedId(itemId, projectId);
   const existingRow = store
     .getRawDb()
-    .prepare("SELECT version FROM knowledge_items WHERE id = ?")
-    .get(itemId) as { version: number } | undefined;
+    .prepare("SELECT version FROM knowledge_items WHERE scoped_id = ?")
+    .get(scopedId) as { version: number } | undefined;
 
   const nextVersion = existingRow ? existingRow.version + 1 : 1;
   const contentHash = crypto
@@ -76,51 +79,54 @@ export function proposeKnowledgeUpdate(
   const proposedItem: Omit<KnowledgeItem, "createdAt" | "updatedAt"> = {
     id: itemId,
     version: nextVersion,
-    category: input.category,
-    epistemicType: input.epistemicType,
+    category: cleanInput.category,
+    epistemicType: cleanInput.epistemicType,
     title: cleanTitle,
     content: cleanContent,
-    tags: input.tags,
-    sourceUrl: input.sourceUrl,
-    provenance: input.provenance,
-    license: input.license ?? "Proprietary / Project Internal",
+    tags: cleanInput.tags,
+    sourceUrl: cleanInput.sourceUrl,
+    provenance: cleanInput.provenance,
+    license: cleanInput.license ?? "Proprietary / Project Internal",
     credibilityScore,
     confidence,
-    validationStatus: input.outcomeType === "rejected" ? "rejected" : "candidate",
+    validationStatus: cleanInput.outcomeType === "rejected" ? "rejected" : "candidate",
     projectId,
     contentHash,
   };
 
   const proposalId = `prop-${crypto.randomUUID().slice(0, 12)}`;
   const now = new Date().toISOString();
-  const evidence = redactSecrets(JSON.stringify(input.evidence ?? {})).sanitized;
+  const evidenceObj = redactDeep(cleanInput.evidence ?? {}).value;
 
-  store
-    .getRawDb()
-    .prepare(`
-      INSERT INTO evolution_proposals (
-        id, item_id, action, outcome_type, proposed_json, evidence_json, conflict_ids_json,
-        status, reviewer, created_at, reviewed_at
-      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, NULL, ?, NULL)
-    `)
-    .run(
+  store.withTransaction(() => {
+    store
+      .getRawDb()
+      .prepare(`
+        INSERT INTO evolution_proposals (
+          id, item_id, project_id, action, outcome_type, proposed_json, evidence_json, conflict_ids_json,
+          status, reviewer, created_at, reviewed_at
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, NULL, ?, NULL)
+      `)
+      .run(
+        proposalId,
+        itemId,
+        projectId,
+        cleanInput.action,
+        cleanInput.outcomeType,
+        JSON.stringify(proposedItem),
+        JSON.stringify(evidenceObj),
+        JSON.stringify(conflicts),
+        "pending_review",
+        now
+      );
+
+    store.logAudit("proposal_created", "pipeline", projectId, {
       proposalId,
       itemId,
-      input.action,
-      input.outcomeType,
-      JSON.stringify(proposedItem),
-      evidence,
-      JSON.stringify(conflicts),
-      "pending_review",
-      now
-    );
-
-  store.logAudit("proposal_created", "pipeline", projectId, {
-    proposalId,
-    itemId,
-    action: input.action,
-    outcomeType: input.outcomeType,
-    conflicts,
+      action: cleanInput.action,
+      outcomeType: cleanInput.outcomeType,
+      conflicts,
+    });
   });
 
   return {
@@ -131,10 +137,10 @@ export function proposeKnowledgeUpdate(
     proposal: {
       id: proposalId,
       itemId,
-      action: input.action,
-      outcomeType: input.outcomeType,
+      action: cleanInput.action,
+      outcomeType: cleanInput.outcomeType,
       proposedItem,
-      evidence: JSON.parse(evidence),
+      evidence: evidenceObj,
       conflictIds: conflicts,
       status: "pending_review",
       reviewer: null,
@@ -192,10 +198,11 @@ export function reviewKnowledgeProposal(
 
   // Human approval gate passed: take snapshot before mutating trusted KB
   const snapshotBeforeChange = store.createSnapshot(`Before approving ${params.proposalId} (${proposedItem.id})`);
+  const scopedId = computeScopedId(proposedItem.id, proposedItem.projectId);
   const existing = store
     .getRawDb()
-    .prepare("SELECT created_at FROM knowledge_items WHERE id = ?")
-    .get(proposedItem.id) as { created_at: string } | undefined;
+    .prepare("SELECT created_at FROM knowledge_items WHERE scoped_id = ?")
+    .get(scopedId) as { created_at: string } | undefined;
 
   const finalStatus = action === "deprecate" ? "deprecated" : proposedItem.validationStatus === "rejected" ? "rejected" : "trusted";
 

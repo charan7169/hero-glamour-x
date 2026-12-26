@@ -1,0 +1,94 @@
+{
+  "casesEvaluated": 6,
+  "topK": 3,
+  "meanPrecisionAtK": 0.333,
+  "meanRecallAtK": 1,
+  "meanReciprocalRank": 0.833,
+  "totalMs": 5.483,
+  "results": [
+    {
+      "query": "WCAG text contrast ratio accessibility",
+      "expectedIds": [
+        "univ-wcag-contrast"
+      ],
+      "topHitIds": [
+        "univ-wcag-contrast",
+        "inc-multi-ratio-keyframes",
+        "univ-touch-targets"
+      ],
+      "recallAtK": 1,
+      "reciprocalRank": 1,
+      "latencyMs": 1.959
+    },
+    {
+      "query": "mobile touch target button size 44px",
+      "expectedIds": [
+        "univ-touch-targets"
+      ],
+      "topHitIds": [
+        "inc-yuv444p-mobile",
+        "univ-touch-targets",
+        "inc-multi-ratio-keyframes"
+      ],
+      "recallAtK": 1,
+      "reciprocalRank": 0.5,
+      "latencyMs": 0.767
+    },
+    {
+      "query": "ffmpeg xfade yuv444p broken phone video",
+      "expectedIds": [
+        "inc-yuv444p-mobile"
+      ],
+      "topHitIds": [
+        "inc-yuv444p-mobile",
+        "univ-header-zindex-pointer",
+        "inc-multi-ratio-keyframes"
+      ],
+      "recallAtK": 1,
+      "reciprocalRank": 1,
+      "latencyMs": 0.65
+    },
+    {
+      "query": "webgl context lost devicePixelRatio cleanup",
+      "expectedIds": [
+        "univ-webgl-lifecycle"
+      ],
+      "topHitIds": [
+        "univ-webgl-lifecycle",
+        "univ-reduced-motion",
+        "univ-header-zindex-pointer"
+      ],
+      "recallAtK": 1,
+      "reciprocalRank": 1,
+      "latencyMs": 0.622
+    },
+    {
+      "query": "portrait 9:16 mobile video keyframes aspect ratio",
+      "expectedIds": [
+        "inc-multi-ratio-keyframes"
+      ],
+      "topHitIds": [
+        "inc-yuv444p-mobile",
+        "inc-multi-ratio-keyframes",
+        "univ-header-zindex-pointer"
+      ],
+      "recallAtK": 1,
+      "reciprocalRank": 0.5,
+      "latencyMs": 0.635
+    },
+    {
+      "query": "fixed header z-index pointer-events video overlay",
+      "expectedIds": [
+        "univ-header-zindex-pointer"
+      ],
+      "topHitIds": [
+        "univ-header-zindex-pointer",
+        "univ-webgl-lifecycle",
+        "inc-yuv444p-mobile"
+      ],
+      "recallAtK": 1,
+      "reciprocalRank": 1,
+      "latencyMs": 0.647
+    }
+  ]
+}

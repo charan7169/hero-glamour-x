@@ -189,30 +189,38 @@ export class PatternLibrary {
       );
   }
 
-  public searchPatterns(params: { query?: string; category?: PatternCategory; industry?: string; limit?: number }): CreativePattern[] {
+  public searchPatterns(params: {
+    query?: string;
+    category?: PatternCategory;
+    industry?: string;
+    limit?: number;
+    includeUnverified?: boolean;
+  }): CreativePattern[] {
     const rows = params.category
       ? (this.store.getRawDb().prepare("SELECT * FROM implementation_patterns WHERE category = ?").all(params.category) as Array<Record<string, unknown>>)
       : (this.store.getRawDb().prepare("SELECT * FROM implementation_patterns").all() as Array<Record<string, unknown>>);
 
-    const parsed: CreativePattern[] = rows.map((r) => ({
-      id: String(r.id),
-      category: r.category as PatternCategory,
-      designPurpose: String(r.design_purpose),
-      visualDescription: String(r.visual_description),
-      suitableIndustries: JSON.parse(String(r.suitable_industries_json)),
-      technicalImplementation: String(r.technical_implementation),
-      dependencies: JSON.parse(String(r.dependencies_json)),
-      sourceProvenance: String(r.source_provenance),
-      licensingStatus: String(r.licensing_status),
-      performanceCharacteristics: String(r.performance_characteristics),
-      accessibilityConsiderations: String(r.accessibility_considerations),
-      responsiveBehavior: String(r.responsive_behavior),
-      knownLimitations: String(r.known_limitations),
-      testedExample: String(r.tested_example),
-      validationStatus: r.validation_status as CreativePattern["validationStatus"],
-      version: Number(r.version),
-      updatedAt: String(r.updated_at),
-    }));
+    const parsed: CreativePattern[] = rows
+      .map((r) => ({
+        id: String(r.id),
+        category: r.category as PatternCategory,
+        designPurpose: String(r.design_purpose),
+        visualDescription: String(r.visual_description),
+        suitableIndustries: JSON.parse(String(r.suitable_industries_json)),
+        technicalImplementation: String(r.technical_implementation),
+        dependencies: JSON.parse(String(r.dependencies_json)),
+        sourceProvenance: String(r.source_provenance),
+        licensingStatus: String(r.licensing_status),
+        performanceCharacteristics: String(r.performance_characteristics),
+        accessibilityConsiderations: String(r.accessibility_considerations),
+        responsiveBehavior: String(r.responsive_behavior),
+        knownLimitations: String(r.known_limitations),
+        testedExample: String(r.tested_example),
+        validationStatus: r.validation_status as CreativePattern["validationStatus"],
+        version: Number(r.version),
+        updatedAt: String(r.updated_at),
+      }))
+      .filter((p) => (params.includeUnverified ? true : p.validationStatus === "trusted" || p.validationStatus === "validated"));
 
     const qTokens = (params.query || "").toLowerCase().split(/\s+/).filter(Boolean);
     const ind = (params.industry || "").toLowerCase();

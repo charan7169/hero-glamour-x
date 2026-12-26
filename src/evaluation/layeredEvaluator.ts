@@ -519,17 +519,41 @@ export function evaluateUiLayered(params: {
       untestedAreas.push("brand-direction (no ProjectContextProfile bound)");
     }
 
-    // 6. Low-Confidence Regex Heuristic Checks (explicitly tagged low confidence)
+    // 6. Low-Confidence Regex Heuristic Checks & Generic AI-Slop Pattern Detection
     layersExecuted.add("regex-heuristic");
-    if (/\b(unleash|revolutionize|supercharge your|next-gen ai)\b/i.test(code)) {
+    if (/\b(unleash|revolutionize|supercharge your|next-gen ai|elevate your workflow|seamless synergy)\b/i.test(code)) {
       addFinding({
         layer: "regex-heuristic",
         dimension: "originality",
         severity: "suggestion",
         confidence: "low",
         rule: "generic-marketing-cliche",
-        evidence: "Low-confidence regex matched generic marketing cliché phrasing.",
-        fix: "Verify copy matches the project's actual voice; replace if generic.",
+        evidence: "Low-confidence regex matched generic AI marketing cliché phrasing.",
+        fix: "Replace generic hype with concrete product facts and measurable outcomes.",
+      });
+    }
+    const blurDecls = (code.match(/backdrop-filter\s*:\s*blur/gi) || []).length;
+    if (blurDecls >= 4 && !/glass|frosted|translucent/i.test(projectProfile?.creativeDirection || "")) {
+      addFinding({
+        layer: "content-authenticity",
+        dimension: "originality",
+        severity: "warning",
+        confidence: "medium",
+        rule: "unnecessary-glassmorphism-overuse",
+        evidence: `Found ${blurDecls} backdrop-filter: blur declarations without a glassmorphism creative direction.`,
+        fix: "Reserve frosted blur for purposeful overlays; use crisp solid or hairline surfaces elsewhere.",
+      });
+    }
+    const gradientCount = (code.match(/linear-gradient\s*\(/gi) || []).length;
+    if (gradientCount >= 6) {
+      addFinding({
+        layer: "content-authenticity",
+        dimension: "designQuality",
+        severity: "suggestion",
+        confidence: "medium",
+        rule: "repeated-gradient-spam",
+        evidence: `Found ${gradientCount} linear-gradient() declarations; verify each serves hierarchy rather than decorative clutter.`,
+        fix: "Consolidate gradients into purposeful focal surfaces or scrims.",
       });
     }
     if (videoCount > 0) {

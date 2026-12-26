@@ -37,16 +37,19 @@ import {
   inspectLicensedRepository,
 } from "./research/engine.js";
 import { PatternLibrary, PatternCategory } from "./patterns/library.js";
-import { runDesignExperiment } from "./lab/experimentLab.js";
+import { runDesignExperiment, runDesignExperimentWithBrowser } from "./lab/experimentLab.js";
+import { runPlaywrightInspection } from "./browser/playwrightLab.js";
 import { UserPreferenceStore } from "./preferences/store.js";
 import {
   executeCommand,
   generateCreativeDirections,
 } from "./commands/interpreter.js";
+import { WorkflowEngine } from "./commands/workflowEngine.js";
 
 let sharedStore: KnowledgeStore | null = null;
 let sharedPatterns: PatternLibrary | null = null;
 let sharedPrefs: UserPreferenceStore | null = null;
+let sharedWorkflow: WorkflowEngine | null = null;
 
 export function getSharedKnowledgeStore(): KnowledgeStore {
   if (!sharedStore) {
@@ -67,6 +70,17 @@ export function getSharedPreferenceStore(): UserPreferenceStore {
     sharedPrefs = new UserPreferenceStore(getSharedKnowledgeStore());
   }
   return sharedPrefs;
+}
+
+export function getSharedWorkflowEngine(): WorkflowEngine {
+  if (!sharedWorkflow) {
+    sharedWorkflow = new WorkflowEngine(
+      getSharedKnowledgeStore(),
+      getSharedPatternLibrary(),
+      getSharedPreferenceStore()
+    );
+  }
+  return sharedWorkflow;
 }
 
 export const ModeEnum = z.enum([
@@ -741,6 +755,92 @@ export function createMcpServer(): McpServer {
     async ({ goal, targetCapability }) => {
       const res = getSharedPreferenceStore().createLearningGoal(goal, targetCapability);
       return { content: [{ type: "text", text: JSON.stringify(res, null, 2) }] };
+    }
+  );
+
+  server.tool(
+    "run_playwright_experiment",
+    "Execute an HTML/CSS/JS prototype inside a network-sandboxed Playwright browser across 1440x900, 768x1024, and 390x844 viewports, capturing screenshots, performance, WebGL context recovery, keyboard/reduced-motion checks, and runtime-verified pattern storage.",
+    {
+      name: z.string().min(2),
+      category: z
+        .enum([
+          "hero-sections", "navigation-systems", "cinematic-preloaders", "editorial-layouts",
+          "horizontal-scrolling", "scroll-driven-3d", "rotating-objects", "exploded-3d-views",
+          "camera-fly-throughs", "shader-transitions", "image-distortion", "kinetic-typography",
+          "interactive-galleries", "audio-interfaces", "product-showcases", "portfolio-layouts",
+          "mobile-interactions", "page-transitions", "microinteractions", "accessible-animation",
+        ])
+        .default("scroll-driven-3d"),
+      mode: ModeEnum,
+      code: z.string().min(10),
+      suitableIndustries: z.array(z.string()).optional(),
+    },
+    async ({ name, category, mode, code, suitableIndustries }) => {
+      const res = await runDesignExperimentWithBrowser({
+        store: getSharedKnowledgeStore(),
+        patterns: getSharedPatternLibrary(),
+        name,
+        category: category as PatternCategory,
+        mode,
+        code,
+        suitableIndustries,
+      });
+      return { content: [{ type: "text", text: JSON.stringify(res, null, 2) }] };
+    }
+  );
+
+  server.tool(
+    "inspect_url_browser",
+    "Inspect a permitted URL in headless Playwright across desktop (1440x900), tablet (768x1024), and mobile (390x844), capturing screenshots, overflow, tap targets, console errors, and WebGL metrics.",
+    {
+      url: z.string().url(),
+      outputDir: z.string().default("experiments/url-inspection"),
+    },
+    async ({ url, outputDir }) => {
+      const res = await runPlaywrightInspection({ url, outputDir, sandboxNetwork: false });
+      return { content: [{ type: "text", text: JSON.stringify(res, null, 2) }] };
+    }
+  );
+
+  server.tool(
+    "execute_learning_workflow",
+    "Execute the full 12-step persistent learning workflow (goal -> research -> discovery -> evidence -> extraction -> Playwright experiment -> runtime eval -> licensing -> proposal -> approval -> persistence -> retrieval verification).",
+    {
+      command: z.string().min(5),
+      liveFetch: z.boolean().default(false),
+      runBrowserExperiment: z.boolean().default(true),
+      autoApproveVerified: z.boolean().default(false),
+      projectId: z.string().optional(),
+    },
+    async ({ command, liveFetch, runBrowserExperiment, autoApproveVerified, projectId }) => {
+      const job = await getSharedWorkflowEngine().executeLearningWorkflow({
+        command,
+        liveFetch,
+        runBrowserExperiment,
+        autoApproveVerified,
+        projectId: projectId ?? null,
+      });
+      return { content: [{ type: "text", text: JSON.stringify(job, null, 2) }] };
+    }
+  );
+
+  server.tool(
+    "get_workflow_job",
+    "Retrieve persisted status, step logs, and execution results for a learning workflow job.",
+    { jobId: z.string().min(3) },
+    async ({ jobId }) => {
+      const job = getSharedWorkflowEngine().getJob(jobId);
+      return { content: [{ type: "text", text: JSON.stringify(job, null, 2) }] };
+    }
+  );
+
+  server.tool(
+    "cancel_workflow_job",
+    "Cancel an active or pending learning workflow job.",
+    { jobId: z.string().min(3) },
+    async ({ jobId }) => {
+      return { content: [{ type: "text", text: JSON.stringify({ cancelled: getSharedWorkflowEngine().cancelJob(jobId) }) }] };
     }
   );
 

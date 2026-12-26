@@ -2,7 +2,12 @@ import crypto from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
 import { DatabaseSync } from "node:sqlite";
-import { redactSecrets } from "../security/guard.js";
+import { redactDeep, redactSecrets } from "../security/guard.js";
+import {
+  computeLexicalSemanticEmbedding,
+  generateEmbedding,
+  chunkDocument,
+} from "./embeddings.js";
 
 export type KnowledgeCategory =
   | "usability-principle"
@@ -37,6 +42,8 @@ export interface KnowledgeItem {
   validationStatus: ValidationStatus;
   projectId: string | null;
   contentHash: string;
+  embeddingModel?: string;
+  embeddingDim?: number;
   createdAt: string;
   updatedAt: string;
 }
@@ -79,52 +86,23 @@ export interface EvolutionProposal {
   reviewedAt: string | null;
 }
 
-const EMBEDDING_DIM = 128;
+export function computeScopedId(id: string, projectId: string | null): string {
+  const scope = projectId ? `proj:${projectId}` : "global";
+  return `${scope}::${id}`;
+}
 
-/**
- * Deterministic local 128-d semantic+subword embedding for zero-latency hybrid RAG.
- * Combines unigrams, bigrams, and 3-char trigrams with signed feature hashing + L2 norm.
- */
+export function computeScopeKey(projectId: string | null): string {
+  return projectId ? `proj:${projectId}` : "__global__";
+}
+
 export function computeLocalEmbedding(text: string): Float32Array {
-  const vec = new Float32Array(EMBEDDING_DIM);
-  const normalized = text.toLowerCase().replace(/[^a-z0-9\s:-]+/g, " ").trim();
-  if (!normalized) return vec;
-
-  const tokens = normalized.split(/\s+/).filter(Boolean);
-  const features: string[] = [];
-
-  for (let i = 0; i < tokens.length; i++) {
-    const tok = tokens[i];
-    features.push(`w:${tok}`);
-    if (i + 1 < tokens.length) {
-      features.push(`b:${tok}_${tokens[i + 1]}`);
-    }
-    if (tok.length >= 4) {
-      for (let c = 0; c <= tok.length - 3; c++) {
-        features.push(`c:${tok.slice(c, c + 3)}`);
-      }
-    }
-  }
-
-  for (const feat of features) {
-    const digest = crypto.createHash("sha256").update(feat).digest();
-    const idx = digest.readUInt16LE(0) % EMBEDDING_DIM;
-    const sign = (digest[2] & 1) === 0 ? 1 : -1;
-    const weight = feat.startsWith("w:") ? 1.5 : feat.startsWith("b:") ? 1.8 : 0.6;
-    vec[idx] += sign * weight;
-  }
-
-  let norm = 0;
-  for (let i = 0; i < EMBEDDING_DIM; i++) norm += vec[i] * vec[i];
-  norm = Math.sqrt(norm) || 1;
-  for (let i = 0; i < EMBEDDING_DIM; i++) vec[i] /= norm;
-  return vec;
+  return computeLexicalSemanticEmbedding(text, 128);
 }
 
 export function cosineSimilarity(a: Float32Array, b: Float32Array): number {
+  if (a.length !== b.length || a.length === 0) return 0;
   let dot = 0;
-  const len = Math.min(a.length, b.length);
-  for (let i = 0; i < len; i++) dot += a[i] * b[i];
+  for (let i = 0; i < a.length; i++) dot += a[i] * b[i];
   return dot;
 }
 
@@ -147,7 +125,7 @@ export function assessSourceCredibility(sourceUrl: string, provenance: string): 
   const lowerUrl = sourceUrl.toLowerCase();
   const lowerProv = provenance.toLowerCase();
   if (/w3\.org|developer\.mozilla\.org|web\.dev|developer\.android\.com/.test(lowerUrl)) return 0.96;
-  if (/threejs\.org|khronos\.org|ffmpeg\.org|postcss\.org/.test(lowerUrl)) return 0.92;
+  if (/threejs\.org|khronos\.org|ffmpeg\.org|postcss\.org|gsap\.com/.test(lowerUrl)) return 0.92;
   if (lowerProv.includes("verified-browser-audit") || lowerProv.includes("production-incident")) return 0.9;
   if (lowerProv.includes("human-review")) return 0.85;
   if (lowerUrl.startsWith("https://")) return 0.7;
@@ -299,84 +277,173 @@ export class KnowledgeStore {
     }
 
     this.db = new DatabaseSync(resolved);
-    this.initSchema();
+    this.runMigrations();
     this.seedDefaults();
   }
 
-  private initSchema() {
+  public withTransaction<T>(fn: () => T): T {
+    this.db.exec("BEGIN IMMEDIATE");
+    try {
+      const result = fn();
+      this.db.exec("COMMIT");
+      return result;
+    } catch (err) {
+      try {
+        this.db.exec("ROLLBACK");
+      } catch {
+        // ignore rollback error
+      }
+      throw err;
+    }
+  }
+
+  private runMigrations() {
     this.db.exec(`
       PRAGMA journal_mode = WAL;
       PRAGMA foreign_keys = ON;
-
-      CREATE TABLE IF NOT EXISTS knowledge_items (
-        id TEXT PRIMARY KEY,
-        version INTEGER NOT NULL DEFAULT 1,
-        category TEXT NOT NULL,
-        epistemic_type TEXT NOT NULL,
-        title TEXT NOT NULL,
-        content TEXT NOT NULL,
-        tags_json TEXT NOT NULL,
-        source_url TEXT NOT NULL,
-        provenance TEXT NOT NULL,
-        license TEXT NOT NULL,
-        credibility_score REAL NOT NULL,
-        confidence REAL NOT NULL,
-        validation_status TEXT NOT NULL,
-        project_id TEXT,
-        content_hash TEXT NOT NULL,
-        embedding_blob BLOB NOT NULL,
-        created_at TEXT NOT NULL,
-        updated_at TEXT NOT NULL
-      );
-
-      CREATE VIRTUAL TABLE IF NOT EXISTS knowledge_fts USING fts5(
-        id UNINDEXED,
-        title,
-        content,
-        tags
-      );
-
-      CREATE TABLE IF NOT EXISTS project_profiles (
-        project_id TEXT PRIMARY KEY,
-        brand_name TEXT NOT NULL,
-        creative_direction TEXT NOT NULL,
-        audience TEXT NOT NULL,
-        accessibility_constraints_json TEXT NOT NULL,
-        performance_budgets_json TEXT NOT NULL,
-        client_decisions_json TEXT NOT NULL,
-        updated_at TEXT NOT NULL
-      );
-
-      CREATE TABLE IF NOT EXISTS evolution_proposals (
-        id TEXT PRIMARY KEY,
-        item_id TEXT NOT NULL,
-        action TEXT NOT NULL,
-        outcome_type TEXT NOT NULL,
-        proposed_json TEXT NOT NULL,
-        evidence_json TEXT NOT NULL,
-        conflict_ids_json TEXT NOT NULL,
-        status TEXT NOT NULL,
-        reviewer TEXT,
-        created_at TEXT NOT NULL,
-        reviewed_at TEXT
-      );
-
-      CREATE TABLE IF NOT EXISTS knowledge_snapshots (
-        snapshot_version INTEGER PRIMARY KEY AUTOINCREMENT,
-        reason TEXT NOT NULL,
-        snapshot_json TEXT NOT NULL,
-        created_at TEXT NOT NULL
-      );
-
-      CREATE TABLE IF NOT EXISTS audit_logs (
-        id INTEGER PRIMARY KEY AUTOINCREMENT,
-        event_type TEXT NOT NULL,
-        actor TEXT NOT NULL,
-        project_id TEXT,
-        detail_json TEXT NOT NULL,
-        created_at TEXT NOT NULL
+      CREATE TABLE IF NOT EXISTS schema_migrations (
+        version INTEGER PRIMARY KEY,
+        name TEXT NOT NULL,
+        applied_at TEXT NOT NULL
       );
     `);
+
+    const applied = new Set(
+      (this.db.prepare("SELECT version FROM schema_migrations").all() as Array<{ version: number }>).map((r) => r.version)
+    );
+
+    if (!applied.has(1)) {
+      this.withTransaction(() => {
+        this.db.exec(`
+          CREATE TABLE IF NOT EXISTS knowledge_items (
+            scoped_id TEXT PRIMARY KEY,
+            id TEXT NOT NULL,
+            scope_key TEXT NOT NULL,
+            version INTEGER NOT NULL DEFAULT 1,
+            category TEXT NOT NULL,
+            epistemic_type TEXT NOT NULL,
+            title TEXT NOT NULL,
+            content TEXT NOT NULL,
+            tags_json TEXT NOT NULL,
+            source_url TEXT NOT NULL,
+            provenance TEXT NOT NULL,
+            license TEXT NOT NULL,
+            credibility_score REAL NOT NULL,
+            confidence REAL NOT NULL,
+            validation_status TEXT NOT NULL,
+            project_id TEXT,
+            content_hash TEXT NOT NULL,
+            embedding_model TEXT NOT NULL DEFAULT 'lexical-semantic-v2.1-128d',
+            embedding_dim INTEGER NOT NULL DEFAULT 128,
+            embedding_blob BLOB NOT NULL,
+            created_at TEXT NOT NULL,
+            updated_at TEXT NOT NULL,
+            UNIQUE(id, scope_key)
+          );
+
+          CREATE VIRTUAL TABLE IF NOT EXISTS knowledge_fts USING fts5(
+            scoped_id UNINDEXED,
+            id UNINDEXED,
+            title,
+            content,
+            tags
+          );
+
+          CREATE TABLE IF NOT EXISTS project_profiles (
+            project_id TEXT PRIMARY KEY,
+            brand_name TEXT NOT NULL,
+            creative_direction TEXT NOT NULL,
+            audience TEXT NOT NULL,
+            accessibility_constraints_json TEXT NOT NULL,
+            performance_budgets_json TEXT NOT NULL,
+            client_decisions_json TEXT NOT NULL,
+            updated_at TEXT NOT NULL
+          );
+
+          CREATE TABLE IF NOT EXISTS evolution_proposals (
+            id TEXT PRIMARY KEY,
+            item_id TEXT NOT NULL,
+            project_id TEXT,
+            action TEXT NOT NULL,
+            outcome_type TEXT NOT NULL,
+            proposed_json TEXT NOT NULL,
+            evidence_json TEXT NOT NULL,
+            conflict_ids_json TEXT NOT NULL,
+            status TEXT NOT NULL,
+            reviewer TEXT,
+            created_at TEXT NOT NULL,
+            reviewed_at TEXT
+          );
+
+          CREATE TABLE IF NOT EXISTS knowledge_snapshots (
+            snapshot_version INTEGER PRIMARY KEY AUTOINCREMENT,
+            reason TEXT NOT NULL,
+            snapshot_json TEXT NOT NULL,
+            created_at TEXT NOT NULL
+          );
+
+          CREATE TABLE IF NOT EXISTS audit_logs (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            event_type TEXT NOT NULL,
+            actor TEXT NOT NULL,
+            project_id TEXT,
+            detail_json TEXT NOT NULL,
+            created_at TEXT NOT NULL
+          );
+        `);
+
+        // Handle legacy v2.0 databases where knowledge_items existed without scoped_id
+        const cols = (this.db.prepare("PRAGMA table_info(knowledge_items)").all() as Array<{ name: string }>).map((c) => c.name);
+        if (!cols.includes("scoped_id")) {
+          this.db.exec(`
+            ALTER TABLE knowledge_items RENAME TO knowledge_items_v1;
+            CREATE TABLE knowledge_items (
+              scoped_id TEXT PRIMARY KEY,
+              id TEXT NOT NULL,
+              scope_key TEXT NOT NULL,
+              version INTEGER NOT NULL DEFAULT 1,
+              category TEXT NOT NULL,
+              epistemic_type TEXT NOT NULL,
+              title TEXT NOT NULL,
+              content TEXT NOT NULL,
+              tags_json TEXT NOT NULL,
+              source_url TEXT NOT NULL,
+              provenance TEXT NOT NULL,
+              license TEXT NOT NULL,
+              credibility_score REAL NOT NULL,
+              confidence REAL NOT NULL,
+              validation_status TEXT NOT NULL,
+              project_id TEXT,
+              content_hash TEXT NOT NULL,
+              embedding_model TEXT NOT NULL DEFAULT 'lexical-semantic-v2.1-128d',
+              embedding_dim INTEGER NOT NULL DEFAULT 128,
+              embedding_blob BLOB NOT NULL,
+              created_at TEXT NOT NULL,
+              updated_at TEXT NOT NULL,
+              UNIQUE(id, scope_key)
+            );
+            INSERT INTO knowledge_items
+            SELECT
+              CASE WHEN project_id IS NULL THEN 'global::' || id ELSE 'proj:' || project_id || '::' || id END,
+              id,
+              CASE WHEN project_id IS NULL THEN '__global__' ELSE 'proj:' || project_id END,
+              version, category, epistemic_type, title, content, tags_json, source_url, provenance, license,
+              credibility_score, confidence, validation_status, project_id, content_hash,
+              'lexical-semantic-v2.1-128d', 128, embedding_blob, created_at, updated_at
+            FROM knowledge_items_v1;
+            DROP TABLE knowledge_items_v1;
+            DROP TABLE IF EXISTS knowledge_fts;
+            CREATE VIRTUAL TABLE knowledge_fts USING fts5(scoped_id UNINDEXED, id UNINDEXED, title, content, tags);
+            INSERT INTO knowledge_fts (scoped_id, id, title, content, tags)
+            SELECT scoped_id, id, title, content, tags_json FROM knowledge_items;
+          `);
+        }
+
+        this.db
+          .prepare("INSERT INTO schema_migrations (version, name, applied_at) VALUES (?, ?, ?)")
+          .run(1, "v2.1-scoped-knowledge-and-embeddings", new Date().toISOString());
+      });
+    }
   }
 
   private seedDefaults() {
@@ -384,53 +451,69 @@ export class KnowledgeStore {
     if (countRow.cnt > 0) return;
 
     const now = new Date().toISOString();
-    for (const item of SEED_KNOWLEDGE) {
-      this.upsertKnowledgeItem({
-        ...item,
-        contentHash: normalizeHash(item.title, item.content),
-        createdAt: now,
-        updatedAt: now,
-      });
+    this.withTransaction(() => {
+      for (const item of SEED_KNOWLEDGE) {
+        this.upsertKnowledgeItemRaw({
+          ...item,
+          contentHash: normalizeHash(item.title, item.content),
+          createdAt: now,
+          updatedAt: now,
+        });
+      }
+      this.createSnapshotRaw("Initial trusted seed knowledge v2.1");
+      this.logAudit("seed_initialized", "system", null, { seededCount: SEED_KNOWLEDGE.length });
+    });
+  }
+
+  public authorizeProjectAccess(requestedProjectId: string | null | undefined, callerProjectId?: string | null): void {
+    if (callerProjectId && requestedProjectId && requestedProjectId !== callerProjectId) {
+      throw new Error(`Unauthorized cross-project access: caller "${callerProjectId}" cannot access "${requestedProjectId}".`);
     }
-    this.createSnapshot("Initial trusted seed knowledge v1");
-    this.logAudit("seed_initialized", "system", null, { seededCount: SEED_KNOWLEDGE.length });
   }
 
   public logAudit(eventType: string, actor: string, projectId: string | null, detail: Record<string, unknown>) {
-    const { sanitized } = redactSecrets(JSON.stringify(detail));
+    const redacted = redactDeep(detail).value;
     this.db
       .prepare("INSERT INTO audit_logs (event_type, actor, project_id, detail_json, created_at) VALUES (?, ?, ?, ?, ?)")
-      .run(eventType, actor, projectId, sanitized, new Date().toISOString());
+      .run(eventType, redactSecrets(actor).sanitized, projectId, JSON.stringify(redacted), new Date().toISOString());
   }
 
-  public getAuditLogs(limit = 50): Array<{ id: number; eventType: string; actor: string; projectId: string | null; detail: unknown; createdAt: string }> {
-    const rows = this.db
-      .prepare("SELECT id, event_type, actor, project_id, detail_json, created_at FROM audit_logs ORDER BY id DESC LIMIT ?")
-      .all(limit) as Array<{ id: number; event_type: string; actor: string | null; project_id: string | null; detail_json: string; created_at: string }>;
+  public getAuditLogs(limit = 50, projectId?: string | null) {
+    const rows = projectId
+      ? (this.db
+          .prepare("SELECT id, event_type, actor, project_id, detail_json, created_at FROM audit_logs WHERE project_id IS NULL OR project_id = ? ORDER BY id DESC LIMIT ?")
+          .all(projectId, limit) as Array<Record<string, unknown>>)
+      : (this.db
+          .prepare("SELECT id, event_type, actor, project_id, detail_json, created_at FROM audit_logs ORDER BY id DESC LIMIT ?")
+          .all(limit) as Array<Record<string, unknown>>);
+
     return rows.map((r) => ({
-      id: r.id,
-      eventType: r.event_type,
-      actor: r.actor || "system",
-      projectId: r.project_id,
-      detail: JSON.parse(r.detail_json),
-      createdAt: r.created_at,
+      id: Number(r.id),
+      eventType: String(r.event_type),
+      actor: String(r.actor || "system"),
+      projectId: r.project_id ? String(r.project_id) : null,
+      detail: JSON.parse(String(r.detail_json)),
+      createdAt: String(r.created_at),
     }));
   }
 
-  public upsertKnowledgeItem(item: KnowledgeItem) {
-    const cleanTitle = redactSecrets(item.title).sanitized;
-    const cleanContent = redactSecrets(item.content).sanitized;
-    const emb = computeLocalEmbedding(`${cleanTitle} ${cleanContent} ${item.tags.join(" ")}`);
+  private upsertKnowledgeItemRaw(item: KnowledgeItem, precomputedVec?: { vector: Float32Array; modelId: string; dimensions: number }) {
+    const clean = redactDeep(item).value;
+    const scopedId = computeScopedId(clean.id, clean.projectId);
+    const scopeKey = computeScopeKey(clean.projectId);
+    const emb = precomputedVec?.vector ?? computeLocalEmbedding(`${clean.title} ${clean.content} ${clean.tags.join(" ")}`);
+    const modelId = precomputedVec?.modelId ?? clean.embeddingModel ?? "lexical-semantic-v2.1-128d";
+    const dim = precomputedVec?.dimensions ?? clean.embeddingDim ?? emb.length;
     const embBuf = Buffer.from(emb.buffer, emb.byteOffset, emb.byteLength);
 
     this.db
       .prepare(`
         INSERT INTO knowledge_items (
-          id, version, category, epistemic_type, title, content, tags_json,
+          scoped_id, id, scope_key, version, category, epistemic_type, title, content, tags_json,
           source_url, provenance, license, credibility_score, confidence,
-          validation_status, project_id, content_hash, embedding_blob, created_at, updated_at
-        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-        ON CONFLICT(id) DO UPDATE SET
+          validation_status, project_id, content_hash, embedding_model, embedding_dim, embedding_blob, created_at, updated_at
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+        ON CONFLICT(scoped_id) DO UPDATE SET
           version=excluded.version,
           category=excluded.category,
           epistemic_type=excluded.epistemic_type,
@@ -443,36 +526,104 @@ export class KnowledgeStore {
           credibility_score=excluded.credibility_score,
           confidence=excluded.confidence,
           validation_status=excluded.validation_status,
-          project_id=excluded.project_id,
           content_hash=excluded.content_hash,
+          embedding_model=excluded.embedding_model,
+          embedding_dim=excluded.embedding_dim,
           embedding_blob=excluded.embedding_blob,
           updated_at=excluded.updated_at
       `)
       .run(
-        item.id,
-        item.version,
-        item.category,
-        item.epistemicType,
-        cleanTitle,
-        cleanContent,
-        JSON.stringify(item.tags),
-        item.sourceUrl,
-        item.provenance,
-        item.license,
-        item.credibilityScore,
-        item.confidence,
-        item.validationStatus,
-        item.projectId,
-        item.contentHash,
+        scopedId,
+        clean.id,
+        scopeKey,
+        clean.version,
+        clean.category,
+        clean.epistemicType,
+        clean.title,
+        clean.content,
+        JSON.stringify(clean.tags),
+        clean.sourceUrl,
+        clean.provenance,
+        clean.license,
+        clean.credibilityScore,
+        clean.confidence,
+        clean.validationStatus,
+        clean.projectId,
+        clean.contentHash,
+        modelId,
+        dim,
         embBuf,
-        item.createdAt,
-        item.updatedAt
+        clean.createdAt,
+        clean.updatedAt
       );
 
-    this.db.prepare("DELETE FROM knowledge_fts WHERE id = ?").run(item.id);
+    this.db.prepare("DELETE FROM knowledge_fts WHERE scoped_id = ?").run(scopedId);
     this.db
-      .prepare("INSERT INTO knowledge_fts (id, title, content, tags) VALUES (?, ?, ?, ?)")
-      .run(item.id, cleanTitle, cleanContent, item.tags.join(" "));
+      .prepare("INSERT INTO knowledge_fts (scoped_id, id, title, content, tags) VALUES (?, ?, ?, ?, ?)")
+      .run(scopedId, clean.id, clean.title, clean.content, clean.tags.join(" "));
+  }
+
+  public upsertKnowledgeItem(item: KnowledgeItem) {
+    this.withTransaction(() => {
+      this.upsertKnowledgeItemRaw(item);
+    });
+  }
+
+  public async ingestChunkedDocument(params: {
+    baseId: string;
+    category: KnowledgeCategory;
+    epistemicType: EpistemicType;
+    title: string;
+    documentText: string;
+    tags: string[];
+    sourceUrl: string;
+    provenance: string;
+    license: string;
+    validationStatus?: ValidationStatus;
+    projectId?: string | null;
+  }) {
+    const chunks = chunkDocument(params.documentText, 650, 100);
+    const now = new Date().toISOString();
+    const credibilityScore = assessSourceCredibility(params.sourceUrl, params.provenance);
+    const storedIds: string[] = [];
+
+    const embeddings = await Promise.all(
+      chunks.map((c, idx) => generateEmbedding(`${params.title} (part ${idx + 1}): ${c} ${params.tags.join(" ")}`))
+    );
+
+    this.withTransaction(() => {
+      chunks.forEach((chunk, idx) => {
+        const chunkId = chunks.length === 1 ? params.baseId : `${params.baseId}-c${idx + 1}`;
+        const emb = embeddings[idx];
+        this.upsertKnowledgeItemRaw(
+          {
+            id: chunkId,
+            version: 1,
+            category: params.category,
+            epistemicType: params.epistemicType,
+            title: chunks.length === 1 ? params.title : `${params.title} [Chunk ${idx + 1}/${chunks.length}]`,
+            content: chunk,
+            tags: params.tags,
+            sourceUrl: params.sourceUrl,
+            provenance: params.provenance,
+            license: params.license,
+            credibilityScore,
+            confidence: credibilityScore,
+            validationStatus: params.validationStatus ?? "validated",
+            projectId: params.projectId ?? null,
+            contentHash: normalizeHash(params.title, chunk),
+            embeddingModel: emb.modelId,
+            embeddingDim: emb.dimensions,
+            createdAt: now,
+            updatedAt: now,
+          },
+          emb
+        );
+        storedIds.push(chunkId);
+      });
+    });
+
+    return { chunkCount: chunks.length, storedIds, embeddingModel: embeddings[0]?.modelId ?? "none" };
   }
 
   private rowToItem(row: Record<string, unknown>): KnowledgeItem {
@@ -492,29 +643,31 @@ export class KnowledgeStore {
       validationStatus: row.validation_status as ValidationStatus,
       projectId: row.project_id ? String(row.project_id) : null,
       contentHash: String(row.content_hash),
+      embeddingModel: row.embedding_model ? String(row.embedding_model) : undefined,
+      embeddingDim: row.embedding_dim ? Number(row.embedding_dim) : undefined,
       createdAt: String(row.created_at),
       updatedAt: String(row.updated_at),
     };
   }
 
-  /**
-   * Hybrid Semantic + FTS5 Keyword Retrieval with Metadata Filtering & Strict Project Isolation.
-   */
-  public retrieveHybrid(params: {
+  public retrieveHybridWithAbstention(params: {
     query: string;
     topK?: number;
     category?: KnowledgeCategory;
     epistemicType?: EpistemicType;
     projectId?: string | null;
+    callerProjectId?: string | null;
     includeStatuses?: ValidationStatus[];
     minConfidence?: number;
-  }): RetrievalHit[] {
+    minRelevanceThreshold?: number;
+  }): { abstained: boolean; reason: string | null; hits: RetrievalHit[] } {
+    this.authorizeProjectAccess(params.projectId, params.callerProjectId);
+
     const topK = Math.max(1, Math.min(25, params.topK ?? 6));
     const statuses = params.includeStatuses ?? ["trusted", "validated"];
     const minConf = params.minConfidence ?? 0;
+    const minRel = params.minRelevanceThreshold ?? 0.14;
 
-    // Build strict project memory isolation SQL filter:
-    // Only global items (project_id IS NULL) OR matching project_id are visible.
     const whereClauses: string[] = [
       `validation_status IN (${statuses.map(() => "?").join(",")})`,
       `confidence >= ?`,
@@ -541,19 +694,19 @@ export class KnowledgeStore {
       .prepare(`SELECT * FROM knowledge_items WHERE ${whereClauses.join(" AND ")}`)
       .all(...bindValues) as Array<Record<string, unknown>>;
 
-    if (candidates.length === 0) return [];
+    if (candidates.length === 0) {
+      return { abstained: true, reason: "No knowledge items matched metadata filters.", hits: [] };
+    }
 
-    // 1. FTS5 BM25 keyword ranks
     const ftsRankMap = new Map<string, number>();
     const ftsQuery = sanitizeFtsQuery(params.query);
     if (ftsQuery) {
       const ftsRows = this.db
-        .prepare("SELECT id, bm25(knowledge_fts) as bm FROM knowledge_fts WHERE knowledge_fts MATCH ? ORDER BY bm ASC LIMIT 50")
-        .all(ftsQuery) as Array<{ id: string; bm: number }>;
-      ftsRows.forEach((r, idx) => ftsRankMap.set(r.id, idx + 1));
+        .prepare("SELECT scoped_id, bm25(knowledge_fts) as bm FROM knowledge_fts WHERE knowledge_fts MATCH ? ORDER BY bm ASC LIMIT 50")
+        .all(ftsQuery) as Array<{ scoped_id: string; bm: number }>;
+      ftsRows.forEach((r, idx) => ftsRankMap.set(r.scoped_id, idx + 1));
     }
 
-    // 2. Semantic cosine similarity
     const queryEmb = computeLocalEmbedding(params.query);
     const semanticScored = candidates.map((row) => {
       const rawBuf = row.embedding_blob as Uint8Array;
@@ -562,83 +715,107 @@ export class KnowledgeStore {
         rawBuf.byteOffset,
         rawBuf.byteLength / Float32Array.BYTES_PER_ELEMENT
       );
+      const semantic = itemEmb.length === queryEmb.length ? cosineSimilarity(queryEmb, itemEmb) : 0;
       return {
-        row,
+        scopedId: String(row.scoped_id),
         item: this.rowToItem(row),
-        semantic: cosineSimilarity(queryEmb, itemEmb),
+        semantic,
       };
     });
 
     const semanticSorted = [...semanticScored].sort((a, b) => b.semantic - a.semantic);
     const semanticRankMap = new Map<string, number>();
-    semanticSorted.forEach((entry, idx) => semanticRankMap.set(entry.item.id, idx + 1));
+    semanticSorted.forEach((entry, idx) => semanticRankMap.set(entry.scopedId, idx + 1));
 
-    // 3. Reciprocal Rank Fusion (RRF) + credibility/confidence weighting
     const k = 60;
-    const fused: RetrievalHit[] = semanticScored.map(({ item, semantic }) => {
-      const kwRank = ftsRankMap.get(item.id) ?? null;
-      const semRank = semanticRankMap.get(item.id) ?? 999;
-      const rrf = (kwRank ? 1.25 / (k + kwRank) : 0) + 1.0 / (k + semRank);
-      const authorityBoost = 0.8 + 0.2 * (item.credibilityScore * item.confidence);
-      const projectBoost = params.projectId && item.projectId === params.projectId ? 1.15 : 1.0;
-      const score = Number((rrf * authorityBoost * projectBoost + Math.max(0, semantic) * 0.05).toFixed(6));
+    const fused: RetrievalHit[] = semanticScored
+      .filter((entry) => ftsRankMap.has(entry.scopedId) || entry.semantic >= minRel)
+      .map(({ scopedId, item, semantic }) => {
+        const kwRank = ftsRankMap.get(scopedId) ?? null;
+        const semRank = semanticRankMap.get(scopedId) ?? 999;
+        const rrf = (kwRank ? 1.25 / (k + kwRank) : 0) + 1.0 / (k + semRank);
+        const authorityBoost = 0.8 + 0.2 * (item.credibilityScore * item.confidence);
+        const projectBoost = params.projectId && item.projectId === params.projectId ? 1.15 : 1.0;
+        const score = Number((rrf * authorityBoost * projectBoost + Math.max(0, semantic) * 0.05).toFixed(6));
 
+        return {
+          item,
+          score,
+          keywordRank: kwRank,
+          semanticScore: Number(semantic.toFixed(4)),
+          matchReason: kwRank
+            ? `Hybrid match (FTS5 rank #${kwRank}, semantic ${semantic.toFixed(3)})`
+            : `Semantic match (cosine ${semantic.toFixed(3)})`,
+        };
+      });
+
+    if (fused.length === 0) {
       return {
-        item,
-        score,
-        keywordRank: kwRank,
-        semanticScore: Number(semantic.toFixed(4)),
-        matchReason: kwRank
-          ? `Hybrid match (FTS5 rank #${kwRank}, semantic ${semantic.toFixed(3)})`
-          : `Semantic match (cosine ${semantic.toFixed(3)})`,
+        abstained: true,
+        reason: `No knowledge item met minimum relevance threshold (${minRel}) or keyword match for query "${params.query}".`,
+        hits: [],
       };
-    });
+    }
 
-    return fused.sort((a, b) => b.score - a.score).slice(0, topK);
+    return {
+      abstained: false,
+      reason: null,
+      hits: fused.sort((a, b) => b.score - a.score).slice(0, topK),
+    };
+  }
+
+  public retrieveHybrid(params: {
+    query: string;
+    topK?: number;
+    category?: KnowledgeCategory;
+    epistemicType?: EpistemicType;
+    projectId?: string | null;
+    callerProjectId?: string | null;
+    includeStatuses?: ValidationStatus[];
+    minConfidence?: number;
+    minRelevanceThreshold?: number;
+  }): RetrievalHit[] {
+    return this.retrieveHybridWithAbstention(params).hits;
   }
 
   public upsertProjectProfile(profile: Omit<ProjectContextProfile, "updatedAt">): ProjectContextProfile {
     const updatedAt = new Date().toISOString();
-    const cleanProfile: ProjectContextProfile = {
-      ...profile,
-      creativeDirection: redactSecrets(profile.creativeDirection).sanitized,
-      audience: redactSecrets(profile.audience).sanitized,
-      accessibilityConstraints: profile.accessibilityConstraints.map((s) => redactSecrets(s).sanitized),
-      clientDecisions: profile.clientDecisions.map((s) => redactSecrets(s).sanitized),
-      updatedAt,
-    };
+    const cleanProfile = redactDeep({ ...profile, updatedAt }).value;
 
-    this.db
-      .prepare(`
-        INSERT INTO project_profiles (
-          project_id, brand_name, creative_direction, audience,
-          accessibility_constraints_json, performance_budgets_json, client_decisions_json, updated_at
-        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?)
-        ON CONFLICT(project_id) DO UPDATE SET
-          brand_name=excluded.brand_name,
-          creative_direction=excluded.creative_direction,
-          audience=excluded.audience,
-          accessibility_constraints_json=excluded.accessibility_constraints_json,
-          performance_budgets_json=excluded.performance_budgets_json,
-          client_decisions_json=excluded.client_decisions_json,
-          updated_at=excluded.updated_at
-      `)
-      .run(
-        cleanProfile.projectId,
-        cleanProfile.brandName,
-        cleanProfile.creativeDirection,
-        cleanProfile.audience,
-        JSON.stringify(cleanProfile.accessibilityConstraints),
-        JSON.stringify(cleanProfile.performanceBudgets),
-        JSON.stringify(cleanProfile.clientDecisions),
-        updatedAt
-      );
+    this.withTransaction(() => {
+      this.db
+        .prepare(`
+          INSERT INTO project_profiles (
+            project_id, brand_name, creative_direction, audience,
+            accessibility_constraints_json, performance_budgets_json, client_decisions_json, updated_at
+          ) VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+          ON CONFLICT(project_id) DO UPDATE SET
+            brand_name=excluded.brand_name,
+            creative_direction=excluded.creative_direction,
+            audience=excluded.audience,
+            accessibility_constraints_json=excluded.accessibility_constraints_json,
+            performance_budgets_json=excluded.performance_budgets_json,
+            client_decisions_json=excluded.client_decisions_json,
+            updated_at=excluded.updated_at
+        `)
+        .run(
+          cleanProfile.projectId,
+          cleanProfile.brandName,
+          cleanProfile.creativeDirection,
+          cleanProfile.audience,
+          JSON.stringify(cleanProfile.accessibilityConstraints),
+          JSON.stringify(cleanProfile.performanceBudgets),
+          JSON.stringify(cleanProfile.clientDecisions),
+          updatedAt
+        );
+      this.logAudit("project_profile_saved", "user", cleanProfile.projectId, { brandName: cleanProfile.brandName });
+    });
 
-    this.logAudit("project_profile_saved", "user", cleanProfile.projectId, { brandName: cleanProfile.brandName });
     return cleanProfile;
   }
 
-  public getProjectProfile(projectId: string): ProjectContextProfile | null {
+  public getProjectProfile(projectId: string, callerProjectId?: string | null): ProjectContextProfile | null {
+    this.authorizeProjectAccess(projectId, callerProjectId);
     const row = this.db
       .prepare("SELECT * FROM project_profiles WHERE project_id = ?")
       .get(projectId) as Record<string, unknown> | undefined;
@@ -660,9 +837,10 @@ export class KnowledgeStore {
     nearDuplicates: Array<{ id: string; title: string; similarity: number }>;
   } {
     const hash = normalizeHash(title, content);
+    const scopeKey = computeScopeKey(projectId);
     const exact = this.db
-      .prepare("SELECT id FROM knowledge_items WHERE content_hash = ? AND (project_id IS NULL OR project_id = ?) LIMIT 1")
-      .get(hash, projectId ?? "") as { id: string } | undefined;
+      .prepare("SELECT id FROM knowledge_items WHERE content_hash = ? AND (scope_key = '__global__' OR scope_key = ?) LIMIT 1")
+      .get(hash, scopeKey) as { id: string } | undefined;
 
     const hits = this.retrieveHybrid({
       query: `${title} ${content}`,
@@ -691,13 +869,13 @@ export class KnowledgeStore {
     });
 
     const newLower = content.toLowerCase();
-    const newNeg = /\b(never|avoid|do not|no |forbid|prohibit)\b/.test(newLower);
+    const newNeg = /\b(never|avoid|do not|no |forbid|prohibit|ignore)\b/.test(newLower);
     const conflicts: string[] = [];
 
     for (const hit of hits) {
-      if (hit.semanticScore < 0.35 && !hit.keywordRank) continue;
+      if (hit.semanticScore < 0.3 && !hit.keywordRank) continue;
       const oldLower = hit.item.content.toLowerCase();
-      const oldNeg = /\b(never|avoid|do not|no |forbid|prohibit)\b/.test(oldLower);
+      const oldNeg = /\b(never|avoid|do not|no |forbid|prohibit|ignore)\b/.test(oldLower);
       if (newNeg !== oldNeg) {
         conflicts.push(hit.item.id);
       }
@@ -705,49 +883,56 @@ export class KnowledgeStore {
     return conflicts;
   }
 
-  public createSnapshot(reason: string): number {
-    const rows = this.db.prepare("SELECT * FROM knowledge_items ORDER BY id ASC").all() as Array<Record<string, unknown>>;
+  private createSnapshotRaw(reason: string): number {
+    const rows = this.db.prepare("SELECT * FROM knowledge_items ORDER BY scoped_id ASC").all() as Array<Record<string, unknown>>;
     const items = rows.map((r) => this.rowToItem(r));
-    const safePayload = redactSecrets(JSON.stringify(items)).sanitized;
+    const safePayload = JSON.stringify(redactDeep(items).value);
     const res = this.db
       .prepare("INSERT INTO knowledge_snapshots (reason, snapshot_json, created_at) VALUES (?, ?, ?)")
-      .run(reason, safePayload, new Date().toISOString());
+      .run(redactSecrets(reason).sanitized, safePayload, new Date().toISOString());
     return Number(res.lastInsertRowid);
   }
 
-  public rollbackToSnapshot(snapshotVersion: number, actor = "human-reviewer"): { restoredCount: number; snapshotVersion: number } {
-    const row = this.db
-      .prepare("SELECT snapshot_json FROM knowledge_snapshots WHERE snapshot_version = ?")
-      .get(snapshotVersion) as { snapshot_json: string } | undefined;
-
-    if (!row) {
-      throw new Error(`Snapshot version ${snapshotVersion} not found.`);
-    }
-
-    const items = JSON.parse(row.snapshot_json) as KnowledgeItem[];
-    this.db.exec("DELETE FROM knowledge_items; DELETE FROM knowledge_fts;");
-    for (const item of items) {
-      this.upsertKnowledgeItem(item);
-    }
-    this.logAudit("knowledge_rollback", actor, null, { snapshotVersion, restoredCount: items.length });
-    return { restoredCount: items.length, snapshotVersion };
+  public createSnapshot(reason: string): number {
+    return this.withTransaction(() => this.createSnapshotRaw(reason));
   }
 
-  public exportKnowledge(projectId?: string | null): {
+  public rollbackToSnapshot(snapshotVersion: number, actor = "human-reviewer"): { restoredCount: number; snapshotVersion: number } {
+    return this.withTransaction(() => {
+      const row = this.db
+        .prepare("SELECT snapshot_json FROM knowledge_snapshots WHERE snapshot_version = ?")
+        .get(snapshotVersion) as { snapshot_json: string } | undefined;
+
+      if (!row) {
+        throw new Error(`Snapshot version ${snapshotVersion} not found.`);
+      }
+
+      const items = JSON.parse(row.snapshot_json) as KnowledgeItem[];
+      this.db.exec("DELETE FROM knowledge_items; DELETE FROM knowledge_fts;");
+      for (const item of items) {
+        this.upsertKnowledgeItemRaw(item);
+      }
+      this.logAudit("knowledge_rollback", actor, null, { snapshotVersion, restoredCount: items.length });
+      return { restoredCount: items.length, snapshotVersion };
+    });
+  }
+
+  public exportKnowledge(projectId?: string | null, callerProjectId?: string | null): {
     exportedAt: string;
     redactedSecretsCount: number;
     items: KnowledgeItem[];
   } {
+    this.authorizeProjectAccess(projectId, callerProjectId);
     const rows = projectId
       ? (this.db.prepare("SELECT * FROM knowledge_items WHERE project_id IS NULL OR project_id = ?").all(projectId) as Array<Record<string, unknown>>)
       : (this.db.prepare("SELECT * FROM knowledge_items WHERE project_id IS NULL").all() as Array<Record<string, unknown>>);
 
     const items = rows.map((r) => this.rowToItem(r));
-    const { sanitized, redactedCount } = redactSecrets(JSON.stringify(items));
+    const { value, redactedCount } = redactDeep(items);
     return {
       exportedAt: new Date().toISOString(),
       redactedSecretsCount: redactedCount,
-      items: JSON.parse(sanitized) as KnowledgeItem[],
+      items: value,
     };
   }
 

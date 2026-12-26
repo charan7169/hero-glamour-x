@@ -119,3 +119,39 @@ flowchart TD
 - Local 128-dim semantic+subword embeddings run zero-cost offline; plugging in a remote neural embedding model is optional via `computeLocalEmbedding` extension.
 - Android Kotlin evaluation uses heuristics until a Gradle/Kotlin compiler AST plugin is attached (`kotlin-ast-compiler` is explicitly reported in `untestedAreas`).
 - Live external provider fetches depend on outbound internet access and public rate limits; permissive curated fallbacks activate when offline.
+
+---
+
+## 8. V2.1–V2.3 Before-and-After Comparison, Security & Reproduction
+
+### Before vs. After Capability Comparison
+| Area | V2.0 Baseline | V2.1–V2.3 Verified Upgrade |
+|---|---|---|
+| **DB Keys & Collisions** | Single `id TEXT PRIMARY KEY` | Composite `scoped_id` + `UNIQUE(id, scope_key)` + `authorizeProjectAccess` |
+| **Transactions & Migrations** | Non-transactional upserts; no migration table | `schema_migrations` + `BEGIN IMMEDIATE ... COMMIT/ROLLBACK` across writes/rollbacks |
+| **Embeddings & RAG** | 128-d hashing only; no abstention | Pluggable `@huggingface/transformers` (`Xenova/all-MiniLM-L6-v2`) / remote API / concept-expanded fallback + chunking + `retrieveHybridWithAbstention` |
+| **Secret Redaction** | Top-level strings only | Recursive `redactDeep()` across tags, provenance, metadata, proposals, logs & exports |
+| **Cloud Auth & Proxy** | Open when `MCP_AUTH_TOKEN` unset; trusted `X-Forwarded-For` | Fail-closed (`503`/`401`) when token missing in prod; `TRUST_PROXY=true` required for XFF; strict CORS |
+| **SSRF Protection** | Hostname regex only; buffered body | DNS `lookup({ all: true })` private/CGNAT/IPv4-mapped IPv6 blocking + hop-by-hop redirect check + streaming byte limit |
+| **Research Engine** | Homepage title/excerpt only | Query-specific Codrops RSS, GitHub Search API (SPDX check), MDN Search API |
+| **Browser & Experiment Lab** | Static AST check only | Sandboxed Playwright Chromium/Edge (`1440x900`, `768x1024`, `390x844`), screenshots, overflow/tap-target/tab/reduced-motion/WebGL recovery |
+| **Command Execution** | Stateless plan + single call | Persistent SQLite 12-step `WorkflowEngine` (`execute_learning_workflow`, `get_workflow_job`, `cancel_workflow_job`) |
+
+### Remaining Honest Limitations
+1. Default test/offline mode uses `lexical-semantic-v2.1-128d` unless `UIUX_EMBEDDING_PROVIDER=transformers` (downloads ~23MB HuggingFace ONNX model on first run) or `UIUX_EMBEDDING_PROVIDER=remote` is set.
+2. Vision-model screenshot critique requires an external vision model or host Antigravity agent; Playwright captures screenshots and DOM/layout/WebGL telemetry deterministically.
+3. Live external provider adapters (`api.github.com`, `tympanus.net`, `developer.mozilla.org`) depend on outbound internet and upstream rate limits.
+
+### Exact Reproduction Instructions
+```bash
+git checkout feat/design-intelligence-v2
+npm install
+npm run build
+npm test
+npm audit
+```
+To run the cloud MCP server locally:
+```bash
+set ALLOW_UNAUTHENTICATED_LOCAL=true
+npm run start:cloud
+```

@@ -1,0 +1,111 @@
+{
+  "query": "webgl scroll animations",
+  "matchedProviders": [
+    {
+      "id": "awwwards",
+      "name": "Awwwards",
+      "category": "creative-inspiration",
+      "baseUrl": "https://www.awwwards.com",
+      "accessMethod": "permitted-web",
+      "licensingNote": "Inspiration only — never copy proprietary site code or assets.",
+      "topics": [
+        "webgl",
+        "scroll",
+        "awwwards",
+        "editorial",
+        "motion",
+        "3d"
+      ]
+    },
+    {
+      "id": "codrops",
+      "name": "Codrops",
+      "category": "creative-implementation",
+      "baseUrl": "https://tympanus.net/codrops",
+      "feedOrApiUrl": "https://tympanus.net/codrops/feed/",
+      "accessMethod": "rss",
+      "licensingNote": "Tutorials & MIT/permissive demo code; verify per-repo license.",
+      "topics": [
+        "webgl",
+        "glsl",
+        "scroll",
+        "shader",
+        "threejs",
+        "transitions"
+      ]
+    },
+    {
+      "id": "github",
+      "name": "GitHub Open Source",
+      "category": "creative-implementation",
+      "baseUrl": "https://github.com",
+      "feedOrApiUrl": "https://api.github.com",
+      "accessMethod": "public-api",
+      "licensingNote": "Check SPDX license (MIT/Apache-2.0/BSD) per repository.",
+      "topics": [
+        "webgl",
+        "threejs",
+        "scroll",
+        "templates",
+        "react",
+        "portfolio"
+      ]
+    }
+  ],
+  "liveFindings": [
+    {
+      "providerId": "awwwards",
+      "url": "https://www.awwwards.com/",
+      "fetched": true,
+      "discoveredItems": [
+        {
+          "title": "Awwwards - Website Awards - Best Web Design Trends",
+          "url": "https://www.awwwards.com/",
+          "summary": "[UNTRUSTED_EXTERNAL_DATA source=\"https://www.awwwards.com/\"]\nAwwwards - Website Awards - Best Web Design Trends\n[/UNTRUSTED_EXTERNAL_DATA]",
+          "licenseHint": "Inspiration only — never copy proprietary site code or assets."
+        }
+      ],
+      "untrustedSource": true
+    },
+    {
+      "providerId": "codrops",
+      "url": "https://tympanus.net/codrops/feed/",
+      "fetched": true,
+      "discoveredItems": [],
+      "untrustedSource": true
+    },
+    {
+      "providerId": "github",
+      "url": "https://api.github.com/search/repositories?q=webgl%20scroll%20animations&sort=stars&per_page=4",
+      "fetched": true,
+      "discoveredItems": [
+        {
+          "title": "pptt3300/ui-fx-kit",
+          "url": "https://github.com/pptt3300/ui-fx-kit",
+          "summary": "[UNTRUSTED_EXTERNAL_DATA source=\"https://github.com/pptt3300/ui-fx-kit\"]\nAI-driven React UI effects library — 64 composable animations (cursor, scroll, text, background). Hooks + CSS + Components. CLI & MCP powered.\n[/UNTRUSTED_EXTERNAL_DATA]",
+          "licenseHint": "MIT"
+        },
+        {
+          "title": "Sunil56224972/GreenBow---The-Intro",
+          "url": "https://github.com/Sunil56224972/GreenBow---The-Intro",
+          "summary": "[UNTRUSTED_EXTERNAL_DATA source=\"https://github.com/Sunil56224972/GreenBow---The-Intro\"]\nImmersive 3D Experiences: Integrated WebGL and Three.js elements for a captivating user journey. Dynamic Animations: Custom animations, including interactive word clouds and smooth scroll effects. Responsive Design: Fully optimized for desktops, tablets, and mobile devices. \n[/UNTRUSTED_EXTERNAL_DATA]",
+          "licenseHint": "UNVERIFIED"
+        },
+        {
+          "title": "flash-hero/GOATED-UI-SKILL",
+          "url": "https://github.com/flash-hero/GOATED-UI-SKILL",
+          "summary": "[UNTRUSTED_EXTERNAL_DATA source=\"https://github.com/flash-hero/GOATED-UI-SKILL\"]\n🐐 Turn your coding agent into an Awwwards-grade front-end engineer. 474 verified recipes: GSAP ScrollTrigger + Lenis, CSS scroll-driven animations, view transitions, text effects, WebGL, modern CSS. For Claude Code, Cursor, Codex and 70+ agents.\n[/UNTRUSTED_EXTERNAL_DATA]",
+          "licenseHint": "MIT"
+        },
+        {
+          "title": "TranHuuDat2004/threejs-gsap-scroller",
+          "url": "https://github.com/TranHuuDat2004/threejs-gsap-scroller",
+          "summary": "[UNTRUSTED_EXTERNAL_DATA source=\"https://github.com/TranHuuDat2004/threejs-gsap-scroller\"]\nAn interactive 3D web showcase featuring the Kirov Airship from Red Alert 3. Built with Three.js for 3D rendering and GSAP (ScrollTrigger) for scroll-based animations.\n[/UNTRUSTED_EXTERNAL_DATA]",
+          "licenseHint": "MIT"
+        }
+      ],
+      "untrustedSource": true
+    }
+  ],
+  "complianceNote": "Inspiration sources are analyzed for transferable design principles only; never copy proprietary code or media."
+}
