@@ -29,6 +29,7 @@ import {
 } from "../evolution/pipeline.js";
 import { executeCommand, generateCreativeDirections } from "../commands/interpreter.js";
 import { generateVideoStoryScript } from "../creative/domainIntelligence.js";
+import { CognitiveMemoryEngine } from "../knowledge/cognitiveMemory.js";
 import { sanitizeUntrustedContent } from "../security/guard.js";
 import {
   getSharedKnowledgeStore,
@@ -559,6 +560,41 @@ export const TOOL_REGISTRY: RegisteredToolDef[] = [
   },
 
   // --- Video Pipeline, Pixazo & Security Helpers ---
+  {
+    name: "detect_knowledge_gaps",
+    description: "Estimate domain coverage, check relevant negative memories, and decide whether to answer from existing knowledge, conduct research, or run an experiment before generating recommendations.",
+    zodShape: {
+      brief: z.string().min(5).describe("Project brief or design request"),
+      projectId: z.string().optional(),
+    },
+    requiredScope: "mcp:read",
+    rest: { method: "POST", path: "/api/v2/memory/gaps", operationId: "detectKnowledgeGaps", summary: "Detect knowledge gaps and negative memory reminders for a brief" },
+    handler: (args, ctx) => new CognitiveMemoryEngine(getSharedKnowledgeStore()).detectKnowledgeGaps(args.brief, args.projectId ?? ctx.callerProjectId ?? null),
+  },
+  {
+    name: "record_project_reflection",
+    description: "Record a structured postmortem reflection into episodic memory (and negative memory if a failure occurred) without auto-promoting unverified lessons into trusted semantic knowledge.",
+    zodShape: {
+      projectId: z.string().optional(),
+      requested: z.string().min(3),
+      approach: z.string().min(3),
+      worked: z.string().min(3),
+      failed: z.string().optional(),
+      evidence: z.string().min(3),
+      isGeneralizable: z.boolean().default(false),
+    },
+    requiredScope: "mcp:write",
+    rest: { method: "POST", path: "/api/v2/memory/reflect", operationId: "recordProjectReflection", summary: "Record structured episodic/negative memory reflection" },
+    handler: (args, ctx) => new CognitiveMemoryEngine(getSharedKnowledgeStore()).recordReflection({ ...args, projectId: args.projectId ?? ctx.callerProjectId ?? null }),
+  },
+  {
+    name: "get_learning_maturity_metrics",
+    description: "Return measurable cognitive memory counts across semantic, episodic, procedural, preference, and negative layers, plus Supabase persistence status.",
+    zodShape: {},
+    requiredScope: "mcp:read",
+    rest: { method: "GET", path: "/api/v2/memory/metrics", operationId: "getLearningMaturityMetrics", summary: "Get cognitive memory layer counts and learning maturity metrics" },
+    handler: () => new CognitiveMemoryEngine(getSharedKnowledgeStore()).getMaturityMetrics(),
+  },
   {
     name: "generate_video_story_script",
     description: "Auto-detect the project domain (voice artist, gym/fitness, motorcycle/bike, physical product, SaaS, music artist, healthcare, editorial portfolio) and generate a tailored visual design direction plus a scene-by-scene video story script with camera moves, scroll-stop titles, narration, audio cues, and continuity rules.",
