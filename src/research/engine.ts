@@ -1,6 +1,7 @@
 import * as parse5 from "parse5";
 import postcss from "postcss";
 import { ssrfSafeFetch, sanitizeUntrustedContent } from "../security/guard.js";
+import { findIndividualReferences } from "./individualReferences.js";
 
 export type ProviderCategory =
   | "creative-inspiration"
@@ -347,10 +348,12 @@ export async function discoverFreeTemplates(params: { category?: string; limit?:
     ? await Promise.all(matched.map((t) => inspectLicensedRepository(t.url)))
     : matched;
 
+  const individualReferences = findIndividualReferences(q || "webgl 3d scroll portfolio", limit);
   return {
-    count: templates.length,
+    count: templates.length + individualReferences.length,
     providersChecked: listResearchProviders("free-templates").map((p) => ({ name: p.name, baseUrl: p.baseUrl, license: p.licensingNote })),
     templates,
+    individualReferences,
   };
 }
 
