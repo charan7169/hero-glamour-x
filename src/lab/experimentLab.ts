@@ -138,27 +138,6 @@ export async function runDesignExperimentWithBrowser(params: {
     sandboxNetwork: true,
   });
 
-  const evaluation = evaluateUiLayered({
-    code: params.code,
-    mode: params.mode,
-    platform: "web",
-    browserTelemetry: browserEvidence.runtimeVerified
-      ? {
-          runtimeVerified: true,
-          testedViewports: browserEvidence.viewportsTested,
-          consoleErrors: [...browserEvidence.consoleErrors, ...browserEvidence.pageErrors],
-          screenshotPaths: browserEvidence.screenshotPaths,
-          lcpMs: browserEvidence.metrics.lcpMs ?? undefined,
-          webglContextLostHandled: browserEvidence.metrics.webglContextRecovered ?? undefined,
-          functionalChecksPassed: [
-            ...(browserEvidence.metrics.scrollAnimationResponded ? ["scroll"] : []),
-            ...(browserEvidence.metrics.keyboardTabFocused ? ["keyboard-tab"] : []),
-            ...(browserEvidence.metrics.reducedMotionBehaviorChanged ? ["reduced-motion"] : []),
-          ],
-        }
-      : undefined,
-  });
-
   const failedCriteria: string[] = [];
   if (!browserEvidence.executed || !browserEvidence.runtimeVerified) failedCriteria.push("browser-execution-failed");
   if (browserEvidence.consoleErrors.length > 0 || browserEvidence.pageErrors.length > 0) failedCriteria.push("runtime-console-errors");
@@ -180,6 +159,28 @@ export async function runDesignExperimentWithBrowser(params: {
       failedCriteria.push("keyboard-focus-unverified");
     }
   }
+
+  const evaluation = evaluateUiLayered({
+    code: params.code,
+    mode: params.mode,
+    platform: "web",
+    browserTelemetry: browserEvidence.runtimeVerified
+      ? {
+          runtimeVerified: true,
+          testedViewports: browserEvidence.viewportsTested,
+          consoleErrors: [...browserEvidence.consoleErrors, ...browserEvidence.pageErrors],
+          screenshotPaths: browserEvidence.screenshotPaths,
+          lcpMs: browserEvidence.metrics.lcpMs ?? undefined,
+          webglContextLostHandled: browserEvidence.metrics.webglContextRecovered ?? undefined,
+          functionalChecksPassed: [
+            ...(browserEvidence.metrics.scrollAnimationResponded ? ["scroll"] : []),
+            ...(browserEvidence.metrics.keyboardTabFocused ? ["keyboard-tab"] : []),
+            ...(browserEvidence.metrics.reducedMotionBehaviorChanged ? ["reduced-motion"] : []),
+          ],
+          functionalChecksFailed: failedCriteria,
+        }
+      : undefined,
+  });
 
   fs.writeFileSync(path.join(sandboxDir, "browser-evidence.json"), JSON.stringify(browserEvidence, null, 2), "utf-8");
   fs.writeFileSync(path.join(sandboxDir, "evaluation.json"), JSON.stringify(evaluation, null, 2), "utf-8");

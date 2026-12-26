@@ -297,7 +297,7 @@ export function generateVideoStoryScript(params: {
     cursor += durationSec;
     const factRaw = verifiedFacts[idx]?.trim();
     const factLine = factRaw
-      ? ` ${/[.!?]$/.test(factRaw) ? factRaw : `Verified detail: ${factRaw}.`}`
+      ? ` ${factRaw.charAt(0).toUpperCase()}${factRaw.slice(1)}${/[.!?]$/.test(factRaw) ? "" : "."}`
       : "";
     return {
       sceneNumber: idx + 1,

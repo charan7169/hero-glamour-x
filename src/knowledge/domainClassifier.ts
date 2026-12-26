@@ -37,8 +37,10 @@ const DOMAIN_LEXICON: Record<DetectedDomain, { triggers: string[]; expansions: s
   "physical-product": {
     triggers: [
       "ecommerce", "e-commerce", "online store", "product catalog", "variant selector",
-      "swatch", "swatches", "shopping", "checkout", "watch", "sneaker", "headphone",
-      "perfume", "gadget", "bottle", "physical product", "color finish",
+      "swatch", "swatches", "shopping", "shopper", "shoppers", "checkout", "watch",
+      "sneaker", "headphone", "perfume", "gadget", "bottle", "physical product",
+      "color finish", "finish", "finishes", "stock update", "stock updates", "stock",
+      "cost", "colorway",
     ],
     expansions: ["ecommerce", "product", "swatches", "variant", "pricing"],
   },
