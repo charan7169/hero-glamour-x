@@ -820,7 +820,10 @@ export function evaluateUiLayered(params: {
     clientCompliance: clampScore(Math.min(projectProfile ? runtimeCap : 85, 94 - trivialPenalty - dimPenalty.clientCompliance)),
   };
 
-  const compositeScore = clampScore(
+  const criticalCount = findings.filter((f) => f.severity === "critical").length;
+  const failedChecksCount = browserTelemetry?.functionalChecksFailed?.length ?? 0;
+
+  let compositeScore = clampScore(
     (scores.designQuality +
       scores.usability +
       scores.accessibility +
@@ -830,6 +833,15 @@ export function evaluateUiLayered(params: {
       scores.clientCompliance) /
       7
   );
+
+  let finalCapReason = capReason;
+  if (criticalCount >= 2 || failedChecksCount >= 2) {
+    compositeScore = Math.min(compositeScore, 58);
+    finalCapReason = `Capped at 58/100 because ${criticalCount} critical defect(s) and ${failedChecksCount} failed functional check(s) were detected.`;
+  } else if (criticalCount >= 1 || failedChecksCount >= 1) {
+    compositeScore = Math.min(compositeScore, 68);
+    finalCapReason = `Capped at 68/100 because ${criticalCount} critical defect(s) and ${failedChecksCount} failed functional check(s) were detected.`;
+  }
 
   const staticCoverageRatio = Number((Math.min(1, layersExecuted.size / 7)).toFixed(2));
   const confidence = Number((hasBrowser ? 0.92 : Math.min(0.76, 0.35 + staticCoverageRatio * 0.4)).toFixed(2));
@@ -851,6 +863,6 @@ export function evaluateUiLayered(params: {
       staticCoverageRatio,
       runtimeVerified: hasBrowser,
     },
-    capReason,
+    capReason: finalCapReason,
   };
 }

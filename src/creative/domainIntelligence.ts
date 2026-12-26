@@ -289,36 +289,25 @@ export function generateVideoStoryScript(params: {
   };
   const narrationLines = speakableTemplates[profile.domain];
   const verifiedFacts = params.verifiedFacts?.filter(Boolean) ?? [];
-  const WORDS_PER_SEC = 2.4;
-
-  const trimToWordBudget = (text: string, maxWords: number): string => {
-    const words = text.trim().split(/\s+/).filter(Boolean);
-    if (words.length <= maxWords) return words.join(" ");
-    const sliced = words.slice(0, maxWords).join(" ").replace(/[,;:\-]+$/, "");
-    return /[.!?]$/.test(sliced) ? sliced : `${sliced}.`;
-  };
 
   let cursor = 0;
   const scenes = profile.storyArcBeats.map((beat, idx) => {
     const durationSec = durations[idx];
     const startSec = cursor;
     cursor += durationSec;
-    const targetWordBudget = Math.max(3, Math.floor(durationSec * WORDS_PER_SEC));
-    const factLine = verifiedFacts[idx] ? ` ${verifiedFacts[idx]}.` : "";
-    const rawVoiceover = `${narrationLines[idx] ?? narrationLines[narrationLines.length - 1]}${factLine}`;
-    const voiceoverScript = trimToWordBudget(rawVoiceover, targetWordBudget);
-    const estimatedWords = voiceoverScript.trim().split(/\s+/).filter(Boolean).length;
+    const factRaw = verifiedFacts[idx]?.trim();
+    const factLine = factRaw
+      ? ` ${/[.!?]$/.test(factRaw) ? factRaw : `Verified detail: ${factRaw}.`}`
+      : "";
     return {
       sceneNumber: idx + 1,
       timeRange: `${startSec}s–${cursor}s`,
       durationSec,
-      targetWordBudget,
-      estimatedWords,
       phase: beat.phase,
       cameraMove: beat.cameraMove,
-      visualPrompt: `${brand} (${profile.label}): ${beat.visualFocus}. Style: ${profile.visualDirection.mediaStyle}. Show only verified product appearance and avoid fabricated badges or specs.`,
+      visualPrompt: `${brand} (${profile.label}): ${beat.visualFocus}. Style: ${profile.visualDirection.mediaStyle}. Keep exact real-world subject continuity across scenes.`,
       scrollStopTitle: beat.scrollStopLabel,
-      voiceoverScript,
+      voiceoverScript: `${narrationLines[idx] ?? narrationLines[narrationLines.length - 1]}${factLine}`,
       audioCue: beat.audioCue,
       aspectRatioSafeNote: `Frame key subject in center 60% safe zone for ${targetRatios.join(" & ")}.`,
     };

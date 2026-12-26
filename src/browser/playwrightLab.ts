@@ -6,6 +6,7 @@ export interface BrowserInspectionEvidence {
   executed: boolean;
   runtimeVerified: boolean;
   browserEngine: string;
+  browserProvider: "browserless" | "remote-cdp" | "local-chromium" | "local-msedge" | "none";
   viewportsTested: string[];
   screenshotPaths: string[];
   consoleErrors: string[];
@@ -301,10 +302,21 @@ export async function runPlaywrightInspection(params: {
         : "No WebGL canvas detected.",
     ];
 
+    const remoteWs =
+      process.env.BROWSERLESS_WS_ENDPOINT?.trim() ||
+      process.env.CDP_WS_ENDPOINT?.trim() ||
+      process.env.PLAYWRIGHT_WS_ENDPOINT?.trim();
+    const browserProvider: BrowserInspectionEvidence["browserProvider"] = remoteWs
+      ? /browserless\.io/i.test(remoteWs)
+        ? "browserless"
+        : "remote-cdp"
+      : "local-chromium";
+
     return {
       executed: true,
       runtimeVerified: true,
       browserEngine: "playwright-chromium",
+      browserProvider,
       viewportsTested: ["1440x900", "768x1024", "390x844"],
       screenshotPaths,
       consoleErrors,
@@ -336,6 +348,7 @@ export async function runPlaywrightInspection(params: {
       executed: false,
       runtimeVerified: false,
       browserEngine: "playwright-chromium",
+      browserProvider: "none",
       viewportsTested: [],
       screenshotPaths,
       consoleErrors,
