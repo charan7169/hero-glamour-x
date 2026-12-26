@@ -350,7 +350,7 @@ export async function discoverFreeTemplates(params: { category?: string; limit?:
 
   const individualReferences = findIndividualReferences(q || "webgl 3d scroll portfolio", limit);
   return {
-    count: templates.length + individualReferences.length,
+    count: templates.length,
     providersChecked: listResearchProviders("free-templates").map((p) => ({ name: p.name, baseUrl: p.baseUrl, license: p.licensingNote })),
     templates,
     individualReferences,

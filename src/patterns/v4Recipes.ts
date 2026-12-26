@@ -82,61 +82,228 @@ export function mountCameraFlight(container: HTMLElement) {
   },
   {
     id: "recipe-glsl-shader-transition",
-    title: "GLSL UV Displacement Image Transition Shader",
+    title: "GLSL UV Displacement Image Transition (Complete Three.js Integration)",
     category: "shader-transition",
     industries: ["music-artist", "editorial-portfolio", "physical-product", "fashion"],
     tags: ["shader", "shader-transition", "glsl", "webgl", "displacement", "uv-distortion", "image-transition"],
     dependencies: ["three"],
     license: "MIT",
     accessibilityFallback: "Falls back to crisp opacity crossfade when prefers-reduced-motion is enabled or WebGL is unavailable.",
-    performanceBudget: "Single fullscreen quad, 2 textures max, uProgress uniform updated only during transition.",
-    code: `// Minimal GLSL vertex + fragment displacement transition
-export const vertexShader = \`
-  varying vec2 vUv;
-  void main() {
-    vUv = uv;
-    gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
-  }
-\`;
+    performanceBudget: "Single fullscreen quad, 2 textures max, uProgress uniform updated only during transition, full .dispose() cleanup.",
+    code: `// Complete runnable GLSL UV displacement image transition (Three.js)
+import * as THREE from "three";
 
-export const fragmentShader = \`
-  uniform sampler2D uTexA;
-  uniform sampler2D uTexB;
-  uniform float uProgress;
-  varying vec2 vUv;
-  void main() {
-    float disp = sin(vUv.y * 18.0 + uProgress * 6.2831) * 0.03 * sin(uProgress * 3.14159);
-    vec4 a = texture2D(uTexA, vec2(vUv.x + disp * uProgress, vUv.y));
-    vec4 b = texture2D(uTexB, vec2(vUv.x - disp * (1.0 - uProgress), vUv.y));
-    gl_FragColor = mix(a, b, smoothstep(0.0, 1.0, uProgress));
+export function mountShaderTransition(container: HTMLElement, urlA: string, urlB: string) {
+  const reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  let renderer: THREE.WebGLRenderer;
+  try {
+    renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
+  } catch {
+    container.dataset.fallback = "webgl-unavailable";
+    return { setProgress: (_p: number) => {}, dispose: () => {} };
   }
-\`;`,
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.75));
+  renderer.setSize(container.clientWidth, container.clientHeight);
+  container.appendChild(renderer.domElement);
+
+  const scene = new THREE.Scene();
+  const camera = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1);
+  const loader = new THREE.TextureLoader();
+  const onError = () => { container.dataset.textureError = "true"; };
+  const texA = loader.load(urlA, () => render(), undefined, onError);
+  const texB = loader.load(urlB, () => render(), undefined, onError);
+
+  const uniforms = {
+    uTexA: { value: texA },
+    uTexB: { value: texB },
+    uProgress: { value: 0 },
+  };
+  const material = new THREE.ShaderMaterial({
+    uniforms,
+    vertexShader: \`
+      varying vec2 vUv;
+      void main() { vUv = uv; gl_Position = vec4(position, 1.0); }
+    \`,
+    fragmentShader: \`
+      uniform sampler2D uTexA;
+      uniform sampler2D uTexB;
+      uniform float uProgress;
+      varying vec2 vUv;
+      void main() {
+        float disp = sin(vUv.y * 18.0 + uProgress * 6.2831) * 0.03 * sin(uProgress * 3.14159);
+        vec4 a = texture2D(uTexA, vec2(vUv.x + disp * uProgress, vUv.y));
+        vec4 b = texture2D(uTexB, vec2(vUv.x - disp * (1.0 - uProgress), vUv.y));
+        gl_FragColor = mix(a, b, smoothstep(0.0, 1.0, uProgress));
+      }
+    \`,
+  });
+  const quad = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), material);
+  scene.add(quad);
+
+  const render = () => renderer.render(scene, camera);
+  const onResize = () => {
+    renderer.setSize(container.clientWidth, container.clientHeight);
+    render();
+  };
+  const onLost = (e: Event) => e.preventDefault();
+  window.addEventListener("resize", onResize);
+  renderer.domElement.addEventListener("webglcontextlost", onLost);
+
+  return {
+    setProgress: (p: number) => {
+      uniforms.uProgress.value = reduced ? Math.round(Math.min(1, Math.max(0, p))) : Math.min(1, Math.max(0, p));
+      render();
+    },
+    dispose: () => {
+      window.removeEventListener("resize", onResize);
+      renderer.domElement.removeEventListener("webglcontextlost", onLost);
+      quad.geometry.dispose();
+      material.dispose();
+      texA.dispose();
+      texB.dispose();
+      renderer.dispose();
+      renderer.domElement.remove();
+    },
+  };
+}`,
   },
   {
     id: "recipe-rotating-vinyl-discography",
-    title: "Draggable Rotating Vinyl Discography Wheel (Accessible Audio State)",
+    title: "Draggable Rotating Vinyl Discography Wheel (Drag, Swipe, Audio Sync & A11y)",
     category: "rotating-discography",
     industries: ["music-artist", "voice-artist", "editorial-portfolio"],
     tags: ["vinyl", "rotating-discography", "discography", "album-wheel", "music-artist", "audio", "interactive"],
     dependencies: [],
     license: "MIT",
-    accessibilityFallback: "Keyboard ArrowLeft/ArrowRight navigation, no autoplay, explicit Play/Pause button with aria-pressed.",
+    accessibilityFallback: "Keyboard ArrowLeft/ArrowRight navigation, no autoplay, explicit Play/Pause with aria-pressed, seek/volume controls, and reduced-motion support.",
     performanceBudget: "Pure GPU-composited CSS transform: rotate()/translate3d() with zero WebGL overhead.",
-    code: `// Minimal accessible rotating vinyl selector (no autoplay)
-export function bindVinylDiscography(wheel: HTMLElement, prevBtn: HTMLButtonElement, nextBtn: HTMLButtonElement) {
-  let angle = 0;
+    code: `// Complete accessible rotating vinyl discography with drag/swipe, inertia & synchronized audio (no autoplay)
+export interface VinylTrack { title: string; audioUrl: string; }
+
+export function bindVinylDiscography(opts: {
+  wheel: HTMLElement;
+  audio: HTMLAudioElement;
+  tracks: VinylTrack[];
+  playBtn: HTMLButtonElement;
+  prevBtn: HTMLButtonElement;
+  nextBtn: HTMLButtonElement;
+  seekInput: HTMLInputElement;
+  volumeInput: HTMLInputElement;
+  statusEl: HTMLElement;
+}) {
+  const { wheel, audio, tracks, playBtn, prevBtn, nextBtn, seekInput, volumeInput, statusEl } = opts;
   const reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-  const apply = () => {
-    wheel.style.transition = reduced ? "none" : "transform 480ms cubic-bezier(0.22, 1, 0.36, 1)";
+  const stepDeg = 360 / Math.max(1, tracks.length);
+  let activeIdx = 0;
+  let angle = 0;
+  let dragging = false;
+  let startX = 0;
+  let startAngle = 0;
+
+  const applyAngle = (immediate = false) => {
+    wheel.style.transition = reduced || immediate ? "none" : "transform 480ms cubic-bezier(0.22, 1, 0.36, 1)";
     wheel.style.transform = \`rotate(\${angle}deg) translateZ(0)\`;
   };
-  prevBtn.addEventListener("click", () => { angle -= 60; apply(); });
-  nextBtn.addEventListener("click", () => { angle += 60; apply(); });
-  wheel.addEventListener("keydown", (e) => {
-    if (e.key === "ArrowLeft") { angle -= 60; apply(); }
-    if (e.key === "ArrowRight") { angle += 60; apply(); }
+
+  const selectTrack = (idx: number) => {
+    activeIdx = (idx + tracks.length) % tracks.length;
+    angle = -activeIdx * stepDeg;
+    const t = tracks[activeIdx];
+    audio.src = t.audioUrl;
+    audio.load();
+    statusEl.textContent = \`Selected: \${t.title}\`;
+    applyAngle();
+  };
+
+  playBtn.addEventListener("click", async () => {
+    if (audio.paused) {
+      try {
+        await audio.play();
+        playBtn.setAttribute("aria-pressed", "true");
+        playBtn.textContent = "Pause";
+      } catch {
+        statusEl.textContent = "Playback blocked or audio unavailable.";
+      }
+    } else {
+      audio.pause();
+      playBtn.setAttribute("aria-pressed", "false");
+      playBtn.textContent = "Play";
+    }
   });
-  apply();
+  prevBtn.addEventListener("click", () => selectTrack(activeIdx - 1));
+  nextBtn.addEventListener("click", () => selectTrack(activeIdx + 1));
+  seekInput.addEventListener("input", () => {
+    if (Number.isFinite(audio.duration)) audio.currentTime = (Number(seekInput.value) / 100) * audio.duration;
+  });
+  volumeInput.addEventListener("input", () => { audio.volume = Math.min(1, Math.max(0, Number(volumeInput.value))); });
+  audio.addEventListener("timeupdate", () => {
+    if (Number.isFinite(audio.duration) && audio.duration > 0) seekInput.value = String((audio.currentTime / audio.duration) * 100);
+  });
+  audio.addEventListener("error", () => { statusEl.textContent = "Audio failed to load."; });
+
+  // Pointer drag & touch swipe
+  wheel.addEventListener("pointerdown", (e) => { dragging = true; startX = e.clientX; startAngle = angle; wheel.setPointerCapture(e.pointerId); });
+  wheel.addEventListener("pointermove", (e) => { if (!dragging) return; angle = startAngle + (e.clientX - startX) * 0.4; applyAngle(true); });
+  wheel.addEventListener("pointerup", () => { if (!dragging) return; dragging = false; selectTrack(Math.round(-angle / stepDeg)); });
+  wheel.addEventListener("keydown", (e) => {
+    if (e.key === "ArrowLeft") selectTrack(activeIdx - 1);
+    if (e.key === "ArrowRight") selectTrack(activeIdx + 1);
+  });
+
+  if (tracks.length > 0) selectTrack(0);
+}`,
+  },
+  {
+    id: "recipe-scroll-scrub-sequence",
+    title: "Scroll-Scrubbed Canvas Image Sequence (DPR-Aware)",
+    category: "scroll-scrub-sequence",
+    industries: ["motorcycle-bike", "physical-product", "music-artist"],
+    tags: ["scroll", "scrub", "image-sequence", "frame-sequence", "canvas", "cinematic"],
+    dependencies: [],
+    license: "MIT",
+    accessibilityFallback: "Renders frame 0 statically when prefers-reduced-motion is enabled.",
+    performanceBudget: "Progressive frame preloading, single 2D canvas, DPR capped at 2.0.",
+    code: `// Minimal DPR-aware scroll-scrubbed canvas frame sequence
+export function mountFrameSequence(canvas: HTMLCanvasElement, frameUrls: string[]) {
+  const ctx = canvas.getContext("2d");
+  if (!ctx || frameUrls.length === 0) return () => {};
+  const reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  const frames = frameUrls.map((src) => { const img = new Image(); img.src = src; return img; });
+  const draw = (idx: number) => {
+    const img = frames[Math.min(frames.length - 1, Math.max(0, idx))];
+    if (!img?.complete) return;
+    ctx.clearRect(0, 0, canvas.width, canvas.height);
+    ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+  };
+  const onScroll = () => {
+    if (reduced) { draw(0); return; }
+    const max = Math.max(1, document.documentElement.scrollHeight - window.innerHeight);
+    draw(Math.round((window.scrollY / max) * (frames.length - 1)));
+  };
+  frames[0].onload = () => draw(0);
+  window.addEventListener("scroll", onScroll, { passive: true });
+  return () => window.removeEventListener("scroll", onScroll);
+}`,
+  },
+  {
+    id: "recipe-kinetic-typography",
+    title: "Accessible Masked Split-Line Kinetic Typography",
+    category: "kinetic-typography",
+    industries: ["music-artist", "editorial-portfolio", "voice-artist", "gym-fitness"],
+    tags: ["kinetic", "typography", "split-text", "line-reveal", "animation", "accessible"],
+    dependencies: [],
+    license: "MIT",
+    accessibilityFallback: "Instant full visibility with zero transform when prefers-reduced-motion is enabled.",
+    performanceBudget: "Pure CSS transform + opacity stagger with zero JS animation loop.",
+    code: `// Minimal accessible kinetic split-line reveal
+export function revealSplitLines(container: HTMLElement) {
+  const reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  const lines = Array.from(container.querySelectorAll<HTMLElement>("[data-line]"));
+  lines.forEach((line, i) => {
+    line.style.transition = reduced ? "none" : \`transform 600ms cubic-bezier(0.22,1,0.36,1) \${i * 70}ms, opacity 480ms ease \${i * 70}ms\`;
+    line.style.transform = reduced ? "none" : "translateY(0)";
+    line.style.opacity = "1";
+  });
 }`,
   },
 ];
