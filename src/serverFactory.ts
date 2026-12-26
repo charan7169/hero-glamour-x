@@ -157,5 +157,34 @@ Call \`select_website_template\`, \`get_design_system\`, and \`generate_ui_scaff
     }
   );
 
+  server.prompt(
+    "creative_director_workflow",
+    "Hand all creative direction, world-building, and visual reasoning to the connected AI agent (ChatGPT/Claude/Antigravity) while the MCP provides memory, recipes, constraints, verification, and persistence.",
+    {
+      brief: z.string(),
+      brandName: z.string().optional(),
+    },
+    async ({ brief, brandName }) => ({
+      messages: [
+        {
+          role: "user",
+          content: {
+            type: "text",
+            text: `You are the PRIMARY Creative Director and Reasoning Layer for "${brandName || "this project"}".
+Brief: "${brief}"
+
+Use Universal UI/UX Intelligence MCP as your persistent memory, recipe library, technical constraint engine, and verifier:
+1. Call \`detect_knowledge_gaps\` and \`retrieve_design_knowledge\` (with domain & technique terms) to load relevant principles, \`matchedRecipes\`, and any negative-memory reminders.
+2. Call \`direct_cinematic_experience\` to get technical constraints and negation-aware rendering advice (treat its deterministic output strictly as a baseline fallback).
+3. Use YOUR creative reasoning to invent an original world bible, variable-length scene-by-scene storyboard, typography, lighting, and asset plan (avoid generic dark-mode or bento defaults unless truly justified).
+4. Optional: call \`create_host_reasoning_task\` -> \`submit_host_reasoning_result\` (and \`get_host_reasoning_task\`) to persist your reasoning for review.
+5. Build the experience using validated recipes (\`retrieve_motion_recipes\`), then verify it with \`run_playwright_experiment\` and \`evaluate_ui_layered\`.
+6. Record verified lessons and failures with \`record_project_reflection\`.`,
+          },
+        },
+      ],
+    })
+  );
+
   return server;
 }
