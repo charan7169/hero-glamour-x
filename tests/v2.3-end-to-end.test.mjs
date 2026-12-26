@@ -210,8 +210,10 @@ test("Section 9 End-to-End Acceptance: Real Playwright learning workflow + serve
     const job = await wf1.executeLearningWorkflow({
       command: "Learn kinetic split-line scroll choreography for editorial artist websites.",
       liveFetch: false,
-      runBrowserExperiment: true,
       autoApproveVerified: true,
+      patternCategory: "kinetic-typography",
+      expectedInteractions: ["scroll", "reduced-motion"],
+      prototypeHtml: `<!DOCTYPE html><html lang="en"><head><meta name="viewport" content="width=device-width,initial-scale=1"/><title>Kinetic Split-Line</title><style>body{margin:0;min-height:200dvh;background:#faf9f6;color:#141413;font-family:Georgia,serif}h1{padding:32px;font-size:clamp(2rem,5vw,4rem);transition:transform 180ms ease}@media (prefers-reduced-motion:reduce){h1{transition:none!important}}</style></head><body><main><h1 data-scroll-target>Editorial Artist</h1></main><script>window.addEventListener('scroll',()=>{const p=window.scrollY/Math.max(1,document.documentElement.scrollHeight-window.innerHeight);document.documentElement.setAttribute('data-scroll-progress',p.toFixed(2));document.querySelector('h1').style.transform='translate3d('+(p*24).toFixed(1)+'px,0,0)';},{passive:true});</script></body></html>`,
     });
 
     assert.equal(job.status, "completed");

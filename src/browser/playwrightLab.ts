@@ -3,6 +3,7 @@ import path from "node:path";
 import { chromium, Browser } from "playwright";
 
 export interface BrowserInspectionEvidence {
+  executed: boolean;
   runtimeVerified: boolean;
   browserEngine: string;
   viewportsTested: string[];
@@ -12,15 +13,21 @@ export interface BrowserInspectionEvidence {
   metrics: {
     domContentLoadedMs: number;
     loadMs: number;
+    lcpMs: number | null;
     horizontalOverflowDesktopPx: number;
+    horizontalOverflowTabletPx: number;
     horizontalOverflowMobilePx: number;
     smallTapTargetsMobile: number;
     missingAltImages: number;
     h1Count: number;
-    scrollWorked: boolean;
+    pageScrollable: boolean;
+    scrollDeltaPx: number;
+    scrollAnimationResponded: boolean;
     keyboardTabFocused: boolean;
-    reducedMotionChecked: boolean;
+    focusedTagName: string | null;
+    reducedMotionBehaviorChanged: boolean;
     webglDetected: boolean;
+    webglRenderedNonZeroPixels: boolean;
     webglContextRecovered: boolean | null;
   };
   observedFacts: string[];
@@ -35,25 +42,38 @@ async function launchBrowser(): Promise<Browser> {
   }
 }
 
-/**
- * Executes an HTML/CSS/JS prototype or permitted URL inside a network-isolated Playwright browser.
- * Untrusted experiments block all outbound network requests except localhost/data/about:blank.
- */
 export async function runPlaywrightInspection(params: {
   html?: string;
   url?: string;
   outputDir: string;
   sandboxNetwork?: boolean;
+  timeoutMs?: number;
 }): Promise<BrowserInspectionEvidence> {
   fs.mkdirSync(params.outputDir, { recursive: true });
   const screenshotPaths: string[] = [];
   const consoleErrors: string[] = [];
   const pageErrors: string[] = [];
+  const timeoutMs = params.timeoutMs ?? 12_000;
 
   let browser: Browser | null = null;
   try {
     browser = await launchBrowser();
     const context = await browser.newContext({ viewport: { width: 1440, height: 900 } });
+
+    // Inject real LCP PerformanceObserver before document scripts run
+    await context.addInitScript(() => {
+      (window as any).__uiuxLcpMs = null;
+      try {
+        const po = new PerformanceObserver((list) => {
+          const entries = list.getEntries();
+          const last = entries[entries.length - 1];
+          if (last) (window as any).__uiuxLcpMs = Math.round(last.startTime);
+        });
+        po.observe({ type: "largest-contentful-paint", buffered: true });
+      } catch {
+        // unsupported
+      }
+    });
 
     if (params.sandboxNetwork) {
       await context.route("**/*", (route) => {
@@ -66,6 +86,7 @@ export async function runPlaywrightInspection(params: {
     }
 
     const page = await context.newPage();
+    page.setDefaultTimeout(timeoutMs);
     page.on("console", (msg) => {
       if (msg.type() === "error") consoleErrors.push(msg.text());
     });
@@ -76,60 +97,103 @@ export async function runPlaywrightInspection(params: {
     if (params.html) {
       await page.setContent(params.html, { waitUntil: "load" });
     } else if (params.url) {
-      await page.goto(params.url, { waitUntil: "domcontentloaded", timeout: 12000 });
+      await page.goto(params.url, { waitUntil: "domcontentloaded", timeout: timeoutMs });
     } else {
       throw new Error("Either html or url is required for Playwright inspection.");
     }
 
-    await page.waitForTimeout(250);
+    await page.waitForTimeout(300);
 
     // 1. Desktop 1440x900
     const desktopShot = path.join(params.outputDir, "desktop-1440x900.png");
     await page.screenshot({ path: desktopShot, fullPage: false });
     screenshotPaths.push(desktopShot);
 
-    const desktopMetrics = await page.evaluate(() => {
+    const desktopMetrics = await page.evaluate(async () => {
       const nav = performance.getEntriesByType("navigation")[0] as PerformanceNavigationTiming | undefined;
       const imgs = Array.from(document.querySelectorAll("img"));
       const missingAlt = imgs.filter((i) => !i.hasAttribute("alt")).length;
       const h1s = document.querySelectorAll("h1").length;
       const overflow = Math.max(0, document.documentElement.scrollWidth - document.documentElement.clientWidth);
+      const scrollable = document.documentElement.scrollHeight > window.innerHeight + 10;
+
+      // Capture pre-scroll state of animated/scroll-driven targets
+      const preScrollAttr = document.documentElement.getAttribute("data-scroll-progress") || "";
+      const animTargets = Array.from(document.querySelectorAll("[data-scroll-target], [data-animate], canvas, h1"));
+      const preTransforms = animTargets.map((el) => getComputedStyle(el).transform);
+
+      // WebGL rendered pixel + async context-loss recovery check
       const canvas = document.querySelector("canvas");
       let webgl = false;
+      let renderedNonZero = false;
       let contextRecovered: boolean | null = null;
       if (canvas) {
         try {
-          const gl = canvas.getContext("webgl2") || canvas.getContext("webgl");
+          const gl = (canvas.getContext("webgl2") || canvas.getContext("webgl")) as WebGLRenderingContext | null;
           if (gl) {
             webgl = true;
+            const w = Math.min(32, canvas.width || 32);
+            const h = Math.min(32, canvas.height || 32);
+            const x = Math.max(0, Math.floor((canvas.width - w) / 2));
+            const y = Math.max(0, Math.floor((canvas.height - h) / 2));
+            const pixels = new Uint8Array(w * h * 4);
+            gl.readPixels(x, y, w, h, gl.RGBA, gl.UNSIGNED_BYTE, pixels);
+            renderedNonZero = pixels.some((v, idx) => idx % 4 !== 3 && v > 0);
             const ext = gl.getExtension("WEBGL_lose_context");
             if (ext) {
               ext.loseContext();
-              ext.restoreContext();
-              contextRecovered = !gl.isContextLost();
+              await new Promise((r) => setTimeout(r, 100));
+              const lostOk = gl.isContextLost();
+              try { ext.restoreContext(); } catch { /* ignore */ }
+              await new Promise((r) => setTimeout(r, 200));
+              contextRecovered = lostOk && !gl.isContextLost();
             }
           }
         } catch {
           // ignore
         }
       }
+
       return {
         domContentLoadedMs: Math.round(nav?.domContentLoadedEventEnd || 0),
         loadMs: Math.round(nav?.loadEventEnd || 0),
+        lcpMs: (window as any).__uiuxLcpMs as number | null,
         overflow,
         missingAlt,
         h1s,
+        scrollable,
+        preScrollAttr,
+        preTransforms,
         webgl,
+        renderedNonZero,
         contextRecovered,
       };
     });
 
-    // Scroll & Keyboard Tab check
-    await page.evaluate(() => window.scrollTo(0, 300));
-    await page.waitForTimeout(150);
-    const scrollWorked = await page.evaluate(() => window.scrollY >= 0);
+    // Scroll verification: scroll down and verify scrollY + DOM/transform response
+    await page.evaluate(() => window.scrollTo(0, 420));
+    await page.waitForTimeout(220);
+    const scrollAfter = await page.evaluate((pre) => {
+      const scrollDeltaPx = Math.round(window.scrollY);
+      const postAttr = document.documentElement.getAttribute("data-scroll-progress") || "";
+      const animTargets = Array.from(document.querySelectorAll("[data-scroll-target], [data-animate], canvas, h1"));
+      const postTransforms = animTargets.map((el) => getComputedStyle(el).transform);
+      const transformChanged = postTransforms.some((t, i) => t !== pre.preTransforms[i]);
+      return {
+        scrollDeltaPx,
+        scrollAnimationResponded: postAttr !== pre.preScrollAttr || transformChanged,
+      };
+    }, { preScrollAttr: desktopMetrics.preScrollAttr, preTransforms: desktopMetrics.preTransforms });
+
+    // Keyboard Tab focus verification
     await page.keyboard.press("Tab");
-    const keyboardTabFocused = await page.evaluate(() => document.activeElement !== null && document.activeElement !== document.body);
+    const focusInfo = await page.evaluate(() => {
+      const el = document.activeElement;
+      return {
+        focused: Boolean(el && el !== document.body && el !== document.documentElement),
+        tag: el ? el.tagName : null,
+      };
+    });
 
     // 2. Tablet 768x1024
     await page.setViewportSize({ width: 768, height: 1024 });
@@ -137,6 +201,7 @@ export async function runPlaywrightInspection(params: {
     const tabletShot = path.join(params.outputDir, "tablet-768x1024.png");
     await page.screenshot({ path: tabletShot, fullPage: false });
     screenshotPaths.push(tabletShot);
+    const tabletOverflow = await page.evaluate(() => Math.max(0, document.documentElement.scrollWidth - document.documentElement.clientWidth));
 
     // 3. Mobile 390x844
     await page.setViewportSize({ width: 390, height: 844 });
@@ -158,21 +223,39 @@ export async function runPlaywrightInspection(params: {
       return { overflow, smallTargets };
     });
 
-    // 4. Reduced motion check
+    // 4. Reduced-motion verification: measure actual computed animation/transition change
+    const beforeReduced = await page.evaluate(() => {
+      const els = Array.from(document.querySelectorAll("[data-animate], .line-inner, h1, a, button"));
+      return els.map((el) => {
+        const cs = getComputedStyle(el);
+        return `${cs.animationDuration}|${cs.transitionDuration}|${cs.animationName}`;
+      });
+    });
     await page.emulateMedia({ reducedMotion: "reduce" });
-    await page.waitForTimeout(100);
-    const reducedMotionChecked = await page.evaluate(() => window.matchMedia("(prefers-reduced-motion: reduce)").matches);
+    await page.waitForTimeout(120);
+    const reducedMotionBehaviorChanged = await page.evaluate((prev) => {
+      const matches = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+      if (!matches) return false;
+      const els = Array.from(document.querySelectorAll("[data-animate], .line-inner, h1, a, button"));
+      const after = els.map((el) => {
+        const cs = getComputedStyle(el);
+        return `${cs.animationDuration}|${cs.transitionDuration}|${cs.animationName}`;
+      });
+      return after.some((val, idx) => val !== prev[idx]) || document.documentElement.hasAttribute("data-reduced-motion");
+    }, beforeReduced);
 
     const observedFacts = [
       `Captured ${screenshotPaths.length} real Playwright screenshots (1440x900, 768x1024, 390x844).`,
-      `Desktop overflow: ${desktopMetrics.overflow}px; Mobile overflow: ${mobileMetrics.overflow}px.`,
-      `Mobile tap targets < 44px: ${mobileMetrics.smallTargets}; Console errors: ${consoleErrors.length}.`,
+      `Overflow (px) — Desktop: ${desktopMetrics.overflow}, Tablet: ${tabletOverflow}, Mobile: ${mobileMetrics.overflow}.`,
+      `Scroll delta: ${scrollAfter.scrollDeltaPx}px; animation responded: ${scrollAfter.scrollAnimationResponded}.`,
+      `Keyboard Tab focused: ${focusInfo.focused} (${focusInfo.tag || "none"}); Reduced-motion changed CSS: ${reducedMotionBehaviorChanged}.`,
       desktopMetrics.webgl
-        ? `WebGL canvas detected; context recovery: ${String(desktopMetrics.contextRecovered)}.`
-        : "No WebGL canvas detected on page.",
+        ? `WebGL pixels non-zero: ${desktopMetrics.renderedNonZero}; context recovery: ${String(desktopMetrics.contextRecovered)}.`
+        : "No WebGL canvas detected.",
     ];
 
     return {
+      executed: true,
       runtimeVerified: true,
       browserEngine: "playwright-chromium",
       viewportsTested: ["1440x900", "768x1024", "390x844"],
@@ -182,21 +265,28 @@ export async function runPlaywrightInspection(params: {
       metrics: {
         domContentLoadedMs: desktopMetrics.domContentLoadedMs,
         loadMs: desktopMetrics.loadMs,
+        lcpMs: desktopMetrics.lcpMs,
         horizontalOverflowDesktopPx: desktopMetrics.overflow,
+        horizontalOverflowTabletPx: tabletOverflow,
         horizontalOverflowMobilePx: mobileMetrics.overflow,
         smallTapTargetsMobile: mobileMetrics.smallTargets,
         missingAltImages: desktopMetrics.missingAlt,
         h1Count: desktopMetrics.h1s,
-        scrollWorked,
-        keyboardTabFocused,
-        reducedMotionChecked,
+        pageScrollable: desktopMetrics.scrollable,
+        scrollDeltaPx: scrollAfter.scrollDeltaPx,
+        scrollAnimationResponded: scrollAfter.scrollAnimationResponded,
+        keyboardTabFocused: focusInfo.focused,
+        focusedTagName: focusInfo.tag,
+        reducedMotionBehaviorChanged,
         webglDetected: desktopMetrics.webgl,
+        webglRenderedNonZeroPixels: desktopMetrics.renderedNonZero,
         webglContextRecovered: desktopMetrics.contextRecovered,
       },
       observedFacts,
     };
   } catch (err: any) {
     return {
+      executed: false,
       runtimeVerified: false,
       browserEngine: "playwright-chromium",
       viewportsTested: [],
@@ -206,15 +296,21 @@ export async function runPlaywrightInspection(params: {
       metrics: {
         domContentLoadedMs: 0,
         loadMs: 0,
+        lcpMs: null,
         horizontalOverflowDesktopPx: 0,
+        horizontalOverflowTabletPx: 0,
         horizontalOverflowMobilePx: 0,
         smallTapTargetsMobile: 0,
         missingAltImages: 0,
         h1Count: 0,
-        scrollWorked: false,
+        pageScrollable: false,
+        scrollDeltaPx: 0,
+        scrollAnimationResponded: false,
         keyboardTabFocused: false,
-        reducedMotionChecked: false,
+        focusedTagName: null,
+        reducedMotionBehaviorChanged: false,
         webglDetected: false,
+        webglRenderedNonZeroPixels: false,
         webglContextRecovered: null,
       },
       observedFacts: [],

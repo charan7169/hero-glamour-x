@@ -5,6 +5,30 @@ export interface EmbeddingResult {
   modelId: string;
   dimensions: number;
   provider: "transformers-local" | "remote-api" | "lexical-semantic-fallback";
+  fallbackUsed: boolean;
+}
+
+export function getActiveEmbeddingConfig(): {
+  configuredProvider: string;
+  modelId: string;
+} {
+  const provider = (process.env.UIUX_EMBEDDING_PROVIDER || "auto").toLowerCase();
+  if (provider === "remote") {
+    return {
+      configuredProvider: "remote-api",
+      modelId: process.env.UIUX_EMBEDDING_MODEL || "text-embedding-3-small",
+    };
+  }
+  if (provider === "transformers") {
+    return {
+      configuredProvider: "transformers-local",
+      modelId: process.env.UIUX_LOCAL_EMBEDDING_MODEL || "Xenova/all-MiniLM-L6-v2",
+    };
+  }
+  return {
+    configuredProvider: "lexical-semantic-fallback",
+    modelId: "lexical-semantic-v2.1-128d",
+  };
 }
 
 let cachedExtractor: ((text: string, opts: Record<string, unknown>) => Promise<any>) | null = null;
@@ -92,6 +116,7 @@ export async function generateEmbedding(text: string): Promise<EmbeddingResult> 
           modelId: model,
           dimensions: arr.length,
           provider: "remote-api",
+          fallbackUsed: false,
         };
       }
     }
@@ -110,6 +135,7 @@ export async function generateEmbedding(text: string): Promise<EmbeddingResult> 
         modelId: process.env.UIUX_LOCAL_EMBEDDING_MODEL || "Xenova/all-MiniLM-L6-v2",
         dimensions: vector.length,
         provider: "transformers-local",
+        fallbackUsed: false,
       };
     } catch {
       transformersLoadFailed = true;
@@ -122,6 +148,7 @@ export async function generateEmbedding(text: string): Promise<EmbeddingResult> 
     modelId: "lexical-semantic-v2.1-128d",
     dimensions: 128,
     provider: "lexical-semantic-fallback",
+    fallbackUsed: provider !== "auto" && provider !== "lexical",
   };
 }
 

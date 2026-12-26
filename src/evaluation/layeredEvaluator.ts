@@ -1,3 +1,4 @@
+import fs from "node:fs";
 import * as parse5 from "parse5";
 import postcss from "postcss";
 import * as acorn from "acorn";
@@ -38,6 +39,7 @@ export interface LayeredFinding {
 }
 
 export interface BrowserTelemetryInput {
+  runtimeVerified?: boolean;
   testedViewports?: string[];
   consoleErrors?: string[];
   axeViolations?: Array<{ id: string; impact?: string; description?: string }>;
@@ -577,8 +579,14 @@ export function evaluateUiLayered(params: {
   }
 
   // 7. Runtime / Browser / A11y / Performance Telemetry Integration
-  const hasBrowser = Boolean(browserTelemetry && (browserTelemetry.testedViewports?.length || browserTelemetry.functionalChecksPassed?.length));
-  if (browserTelemetry) {
+  // Never trust unverified caller-supplied telemetry: require real existing screenshot files on disk or explicit runtimeVerified from Playwright.
+  const verifiedScreenshots = (browserTelemetry?.screenshotPaths || []).filter((p) => fs.existsSync(p));
+  const hasBrowser = Boolean(
+    browserTelemetry &&
+      (browserTelemetry.runtimeVerified === true || verifiedScreenshots.length > 0) &&
+      (browserTelemetry.testedViewports?.length || verifiedScreenshots.length > 0)
+  );
+  if (browserTelemetry && hasBrowser) {
     if (browserTelemetry.testedViewports?.length) {
       layersExecuted.add("browser-functional");
       passedEvidence.push({
@@ -588,11 +596,11 @@ export function evaluateUiLayered(params: {
     } else {
       untestedAreas.push("browser-functional");
     }
-    if (browserTelemetry.screenshotPaths?.length) {
+    if (verifiedScreenshots.length > 0) {
       layersExecuted.add("responsive-screenshot");
       passedEvidence.push({
         layer: "responsive-screenshot",
-        detail: `Captured ${browserTelemetry.screenshotPaths.length} responsive screenshot(s).`,
+        detail: `Captured ${verifiedScreenshots.length} verified screenshot(s) on disk.`,
       });
     } else {
       untestedAreas.push("responsive-screenshot");

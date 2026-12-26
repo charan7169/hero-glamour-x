@@ -1,6 +1,6 @@
 import crypto from "node:crypto";
 import { KnowledgeStore } from "../knowledge/store.js";
-import { PatternLibrary } from "../patterns/library.js";
+import { PatternLibrary, PatternCategory } from "../patterns/library.js";
 import { UserPreferenceStore } from "../preferences/store.js";
 import { interpretCommand } from "./interpreter.js";
 import { researchWebsites } from "../research/engine.js";
@@ -9,8 +9,9 @@ import { proposeKnowledgeUpdate, reviewKnowledgeProposal } from "../evolution/pi
 
 export interface WorkflowJob {
   jobId: string;
+  projectId: string | null;
   command: string;
-  status: "pending" | "running" | "completed" | "cancelled" | "failed";
+  status: "pending" | "running" | "awaiting_implementation" | "completed" | "cancelled" | "failed";
   currentStep: number;
   steps: string[];
   budget: { maxWebRequests: number; maxExperiments: number };
@@ -48,6 +49,7 @@ export class WorkflowEngine {
     this.store.getRawDb().exec(`
       CREATE TABLE IF NOT EXISTS command_jobs (
         job_id TEXT PRIMARY KEY,
+        project_id TEXT,
         command TEXT NOT NULL,
         status TEXT NOT NULL,
         current_step INTEGER NOT NULL,
@@ -59,6 +61,10 @@ export class WorkflowEngine {
         updated_at TEXT NOT NULL
       );
     `);
+    const cols = (this.store.getRawDb().prepare("PRAGMA table_info(command_jobs)").all() as Array<{ name: string }>).map((c) => c.name);
+    if (!cols.includes("project_id")) {
+      this.store.getRawDb().exec("ALTER TABLE command_jobs ADD COLUMN project_id TEXT;");
+    }
   }
 
   private saveJob(job: WorkflowJob) {
@@ -66,8 +72,8 @@ export class WorkflowEngine {
       .getRawDb()
       .prepare(`
         INSERT INTO command_jobs (
-          job_id, command, status, current_step, steps_json, budget_json, logs_json, result_json, created_at, updated_at
-        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+          job_id, project_id, command, status, current_step, steps_json, budget_json, logs_json, result_json, created_at, updated_at
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
         ON CONFLICT(job_id) DO UPDATE SET
           status=excluded.status,
           current_step=excluded.current_step,
@@ -77,6 +83,7 @@ export class WorkflowEngine {
       `)
       .run(
         job.jobId,
+        job.projectId,
         job.command,
         job.status,
         job.currentStep,
@@ -89,11 +96,14 @@ export class WorkflowEngine {
       );
   }
 
-  public getJob(jobId: string): WorkflowJob | null {
+  public getJob(jobId: string, callerProjectId?: string | null): WorkflowJob | null {
     const row = this.store.getRawDb().prepare("SELECT * FROM command_jobs WHERE job_id = ?").get(jobId) as Record<string, unknown> | undefined;
     if (!row) return null;
+    const projectId = row.project_id ? String(row.project_id) : null;
+    this.store.authorizeProjectAccess(projectId, callerProjectId);
     return {
       jobId: String(row.job_id),
+      projectId,
       command: String(row.command),
       status: row.status as WorkflowJob["status"],
       currentStep: Number(row.current_step),
@@ -106,10 +116,12 @@ export class WorkflowEngine {
     };
   }
 
-  public cancelJob(jobId: string): boolean {
+  public cancelJob(jobId: string, callerProjectId?: string | null): boolean {
+    const job = this.getJob(jobId, callerProjectId);
+    if (!job) return false;
     const res = this.store
       .getRawDb()
-      .prepare("UPDATE command_jobs SET status = 'cancelled', updated_at = ? WHERE job_id = ? AND status IN ('pending', 'running')")
+      .prepare("UPDATE command_jobs SET status = 'cancelled', updated_at = ? WHERE job_id = ? AND status IN ('pending', 'running', 'awaiting_implementation')")
       .run(new Date().toISOString(), jobId);
     return Number(res.changes) > 0;
   }
@@ -117,27 +129,40 @@ export class WorkflowEngine {
   public async executeLearningWorkflow(params: {
     command: string;
     liveFetch?: boolean;
-    runBrowserExperiment?: boolean;
     autoApproveVerified?: boolean;
     projectId?: string | null;
+    callerProjectId?: string | null;
     prototypeHtml?: string;
+    patternCategory?: PatternCategory;
+    expectedInteractions?: Array<"scroll" | "webgl" | "reduced-motion" | "keyboard">;
+    resumeJobId?: string;
   }): Promise<WorkflowJob> {
-    const jobId = `job-${crypto.randomUUID().slice(0, 10)}`;
+    this.store.authorizeProjectAccess(params.projectId, params.callerProjectId);
+
+    const existingJob = params.resumeJobId ? this.getJob(params.resumeJobId, params.callerProjectId) : null;
+    if (existingJob && existingJob.status === "cancelled") {
+      return existingJob;
+    }
+
+    const jobId = existingJob?.jobId ?? `job-${crypto.randomUUID().slice(0, 10)}`;
     const now = new Date().toISOString();
     const plan = interpretCommand(params.command, this.store);
 
-    const job: WorkflowJob = {
-      jobId,
-      command: params.command,
-      status: "running",
-      currentStep: 1,
-      steps: WORKFLOW_STEPS,
-      budget: plan.executionBudget,
-      logs: [],
-      result: null,
-      createdAt: now,
-      updatedAt: now,
-    };
+    const job: WorkflowJob = existingJob
+      ? { ...existingJob, status: "running", updatedAt: now }
+      : {
+          jobId,
+          projectId: params.projectId ?? null,
+          command: params.command,
+          status: "running",
+          currentStep: 1,
+          steps: WORKFLOW_STEPS,
+          budget: plan.executionBudget,
+          logs: [],
+          result: null,
+          createdAt: now,
+          updatedAt: now,
+        };
 
     const logStep = (stepIdx: number, detail: string) => {
       job.currentStep = stepIdx;
@@ -147,69 +172,96 @@ export class WorkflowEngine {
     };
 
     try {
-      logStep(1, `Interpreted intent: ${plan.intent}`);
-      logStep(2, `Planned sources: ${plan.requiredSources.join(", ")}`);
+      if (!existingJob) {
+        logStep(1, `Interpreted intent: ${plan.intent}`);
+        logStep(2, `Planned sources: ${plan.requiredSources.join(", ")}`);
+      }
 
       const research = await researchWebsites({
         query: params.command,
         liveFetch: Boolean(params.liveFetch),
         maxProviders: Math.min(4, job.budget.maxWebRequests),
       });
-      logStep(3, `Matched ${research.matchedProviders.length} providers.`);
-      logStep(4, `Collected ${research.liveFindings.length} live provider findings.`);
+      if (!existingJob) {
+        logStep(3, `Matched ${research.matchedProviders.length} providers.`);
+        logStep(4, `Collected ${research.liveFindings.length} live provider findings.`);
+      }
 
       const topProvider = research.matchedProviders[0];
       const discovered = research.liveFindings.find((f) => f.discoveredItems.length > 0)?.discoveredItems[0];
       const extractedTitle = discovered?.title || `Learned Technique: ${params.command.slice(0, 64)}`;
       const extractedSource = discovered?.url || topProvider?.baseUrl || "https://tympanus.net/codrops";
       const extractedLicense = discovered?.licenseHint || topProvider?.licensingNote || "MIT";
-      logStep(5, `Extracted structured candidate "${extractedTitle}" from ${extractedSource}.`);
 
-      let experimentResult: Awaited<ReturnType<typeof runDesignExperimentWithBrowser>> | null = null;
-      if (params.runBrowserExperiment !== false) {
-        const html =
-          params.prototypeHtml ??
-          `<!DOCTYPE html><html lang="en"><head><meta name="viewport" content="width=device-width,initial-scale=1"/><title>${extractedTitle}</title><style>body{margin:0;background:#0b0b0f;color:#fafafa;font-family:system-ui,sans-serif}main{min-height:100dvh;padding:24px;display:grid;place-items:center}canvas{position:fixed;inset:0;pointer-events:none}@media (prefers-reduced-motion:reduce){canvas{display:none}}</style></head><body><main><h1>${extractedTitle}</h1><canvas id="stage"></canvas></main><script>const c=document.getElementById('stage');const gl=c.getContext('webgl');const dpr=Math.min(window.devicePixelRatio||1,2);c.addEventListener('webglcontextlost',e=>e.preventDefault());</script></body></html>`;
-
-        experimentResult = await runDesignExperimentWithBrowser({
-          store: this.store,
-          patterns: this.patterns,
-          name: `wf-${jobId}`,
-          category: "scroll-driven-3d",
-          mode: "cinematic-scroll",
-          code: html,
-        });
-        logStep(6, `Ran sandboxed experiment (${experimentResult.patternId || "blocked"}).`);
-        logStep(7, `Browser runtimeVerified=${experimentResult.runtimeVerified}, score=${experimentResult.evaluation?.compositeScore ?? 0}.`);
-      } else {
-        logStep(6, "Browser experiment skipped by caller.");
-        logStep(7, "Runtime verification skipped.");
+      if (!existingJob) {
+        logStep(5, `Extracted structured reference "${extractedTitle}" from ${extractedSource}.`);
       }
 
-      logStep(8, `Verified license policy (${extractedLicense}) and anti-slop quality.`);
+      // Never invent a fake generic dark-page prototype: require task-specific prototypeHtml!
+      if (!params.prototypeHtml || params.prototypeHtml.trim().length < 40) {
+        job.status = "awaiting_implementation";
+        logStep(6, "Awaiting task-specific prototype implementation (no generic fallback generated).");
+        job.result = {
+          plan,
+          researchProviders: research.matchedProviders.map((p) => p.id),
+          discoveredReferences: research.liveFindings.flatMap((f) => f.discoveredItems),
+          awaitingImplementation: true,
+          resumeInstruction: "Call execute_learning_workflow with resumeJobId and task-specific prototypeHtml + expectedInteractions.",
+        };
+        this.saveJob(job);
+        return job;
+      }
+
+      const experimentResult = await runDesignExperimentWithBrowser({
+        store: this.store,
+        patterns: this.patterns,
+        name: `wf-${jobId}`,
+        category: params.patternCategory ?? "scroll-driven-3d",
+        mode: "cinematic-scroll",
+        code: params.prototypeHtml,
+        expectedInteractions: params.expectedInteractions,
+      });
+
+      logStep(6, `Ran sandboxed task-specific prototype (${experimentResult.patternId || "blocked"}).`);
+      logStep(
+        7,
+        `Playwright executed=${experimentResult.executed}, passed=${experimentResult.passed}, runtimeVerified=${experimentResult.runtimeVerified}, failedCriteria=${experimentResult.failedCriteria.join(",") || "none"}.`
+      );
+      logStep(8, `Verified license (${extractedLicense}) and layered evaluation (${experimentResult.evaluation?.compositeScore ?? 0}/100).`);
 
       const proposal = proposeKnowledgeUpdate(this.store, {
         action: "add",
-        outcomeType: experimentResult?.passed ? "verified_outcome" : "success",
+        outcomeType: experimentResult.passed ? "verified_outcome" : "failure",
         category: "pattern",
         epistemicType: params.projectId ? "project-specific" : "universal",
         title: extractedTitle,
-        content: `Researched technique for "${params.command}". Source: ${extractedSource}. License: ${extractedLicense}. Runtime verified: ${Boolean(experimentResult?.runtimeVerified)}.`,
-        tags: ["workflow-learned", plan.intent],
+        content: `Technique for "${params.command}". Source: ${extractedSource}. License: ${extractedLicense}. Pattern: ${experimentResult.patternId}. Runtime verified: ${experimentResult.runtimeVerified}. Passed: ${experimentResult.passed}.`,
+        tags: ["workflow-learned", plan.intent, params.patternCategory ?? "scroll-driven-3d"],
         sourceUrl: extractedSource,
-        provenance: experimentResult?.runtimeVerified ? "verified-browser-audit" : "research-workflow",
+        provenance: experimentResult.runtimeVerified ? "verified-browser-audit" : "failed-experiment",
         license: extractedLicense,
         projectId: params.projectId ?? null,
         evidence: {
           jobId,
-          runtimeVerified: Boolean(experimentResult?.runtimeVerified),
-          screenshots: experimentResult?.browserEvidence?.screenshotPaths ?? [],
+          patternId: experimentResult.patternId,
+          runtimeVerified: experimentResult.runtimeVerified,
+          passed: experimentResult.passed,
+          failedCriteria: experimentResult.failedCriteria,
+          screenshots: experimentResult.browserEvidence?.screenshotPaths ?? [],
         },
       });
       logStep(9, proposal.acceptedForReview ? `Created proposal ${proposal.proposal?.id}` : proposal.reason);
 
-      let reviewStatus: string = "pending_review";
-      if (proposal.acceptedForReview && proposal.proposal && params.autoApproveVerified && (!experimentResult || experimentResult.passed)) {
+      let reviewStatus = "pending_review";
+      // Strictly gate auto-promotion: ONLY auto-approve if browser executed AND passed all criteria!
+      if (
+        proposal.acceptedForReview &&
+        proposal.proposal &&
+        params.autoApproveVerified &&
+        experimentResult.executed &&
+        experimentResult.runtimeVerified &&
+        experimentResult.passed
+      ) {
         const rev = reviewKnowledgeProposal(this.store, {
           proposalId: proposal.proposal.id,
           decision: "approve",
@@ -220,20 +272,24 @@ export class WorkflowEngine {
       logStep(10, `Trust policy resolution: ${reviewStatus}.`);
       logStep(11, "Persisted to SQLite knowledge database.");
 
-      const verifyHits = this.store.retrieveHybrid({
+      const verifyHits = await this.store.retrieveHybridAsync({
         query: extractedTitle,
         topK: 3,
         projectId: params.projectId ?? null,
         includeStatuses: reviewStatus === "approved" ? ["trusted", "validated"] : ["candidate", "validated", "trusted"],
       });
-      logStep(12, `Retrieval verification returned ${verifyHits.length} matching hit(s).`);
+      logStep(12, `Async semantic+FTS5 verification returned ${verifyHits.length} hit(s).`);
 
-      job.status = "completed";
+      job.status = experimentResult.passed ? "completed" : "failed";
       job.result = {
         plan,
         researchProviders: research.matchedProviders.map((p) => p.id),
-        experimentRuntimeVerified: Boolean(experimentResult?.runtimeVerified),
-        screenshots: experimentResult?.browserEvidence?.screenshotPaths ?? [],
+        experimentExecuted: experimentResult.executed,
+        experimentPassed: experimentResult.passed,
+        experimentRuntimeVerified: experimentResult.runtimeVerified,
+        failedCriteria: experimentResult.failedCriteria,
+        patternId: experimentResult.patternId,
+        screenshots: experimentResult.browserEvidence?.screenshotPaths ?? [],
         proposalId: proposal.proposal?.id ?? null,
         reviewStatus,
         verifiedRetrievableCount: verifyHits.length,

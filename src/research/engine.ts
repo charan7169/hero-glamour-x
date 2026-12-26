@@ -357,7 +357,6 @@ export async function discoverFreeTemplates(params: { category?: string; limit?:
 export async function inspectWebsiteDesign(params: {
   url?: string;
   html?: string;
-  screenshotProvided?: boolean;
 }) {
   let html = params.html ?? "";
   let fetchedUrl = params.url ?? "inline-html";
@@ -430,10 +429,8 @@ export async function inspectWebsiteDesign(params: {
       cssAnimationRules: animationRules,
     },
     visualInspectionCoverage: {
-      visualScreenshotAnalyzed: Boolean(params.screenshotProvided),
-      warning: params.screenshotProvided
-        ? "Screenshot provided for visual inspection."
-        : "HTML/CSS AST only — visual composition cannot be claimed from HTML parsing alone without a Playwright screenshot + vision pass.",
+      visualScreenshotAnalyzed: false,
+      warning: "HTML/CSS AST only — visual composition cannot be claimed from HTML parsing alone without a Playwright screenshot + vision pass.",
     },
     ideologyExtractionTemplate: {
       distinctiveTraits: canvasCount > 0 ? "Interactive WebGL/Canvas stage" : videoCount > 0 ? "Media/scroll-led storytelling" : "Typography & layout-driven editorial",

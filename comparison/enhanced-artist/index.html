@@ -1,0 +1,109 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Challenge A — Scroll-Driven 3D Object Rotation</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body { background: #0a0b10; color: #f4f4f5; font-family: system-ui, sans-serif; min-height: 240dvh; }
+    header { position: fixed; top: 0; left: 0; right: 0; z-index: 90; display: flex; justify-content: space-between; align-items: center; padding: 14px 20px; background: rgba(10,11,16,0.85); border-bottom: 1px solid rgba(255,255,255,0.12); }
+    a.nav-btn { min-height: 44px; min-width: 44px; padding: 0 16px; display: inline-flex; align-items: center; color: #fff; text-decoration: none; border: 1px solid rgba(255,255,255,0.24); border-radius: 999px; transition: transform 220ms ease; }
+    canvas#gl3d { position: fixed; inset: 0; width: 100%; height: 100dvh; z-index: 1; pointer-events: none; }
+    main { position: relative; z-index: 10; padding: 96px 24px 64px; max-width: 760px; pointer-events: none; }
+    section { min-height: 75dvh; display: flex; flex-direction: column; justify-content: center; gap: 14px; }
+    h1 { font-size: clamp(2rem, 5vw, 3.8rem); letter-spacing: -0.03em; }
+    .hud-chip { display: inline-block; padding: 8px 14px; border-radius: 8px; background: rgba(255,255,255,0.08); border: 1px solid rgba(255,255,255,0.16); width: fit-content; transition: transform 120ms linear; }
+    @media (prefers-reduced-motion: reduce) {
+      a.nav-btn, .hud-chip { transition: none !important; }
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <strong>KAELEN VOSS</strong>
+    <a class="nav-btn" href="#chapter-2">Chapter 02</a>
+  </header>
+  <canvas id="gl3d" width="900" height="600"></canvas>
+  <main>
+    <section id="chapter-1">
+      <h1>Kaelen Voss — Kinetic Sound &amp; Light</h1>
+      <p>Real-time WebGL faceted prism rotating smoothly with scroll progress and recovering cleanly from context loss.</p>
+      <div class="hud-chip" data-scroll-target id="angle-readout">ROTATION: 0.00 rad</div>
+    </section>
+    <section id="chapter-2">
+      <h2>Chapter 02 — Axis &amp; Depth</h2>
+      <p>Perspective projection matrix and directional face shading update inside requestAnimationFrame.</p>
+    </section>
+  </main>
+  <script>
+    const canvas = document.getElementById('gl3d');
+    const readout = document.getElementById('angle-readout');
+    let gl = canvas.getContext('webgl2', { preserveDrawingBuffer: true }) || canvas.getContext('webgl', { preserveDrawingBuffer: true });
+    let program = null, buf = null, uAngleLoc = null;
+    let targetAngle = 0.4, currentAngle = 0.4, rafId = 0;
+
+    function initGl() {
+      if (!gl) return;
+      const vs = 'attribute vec3 p; uniform float a; varying float vZ; void main(){ float c=cos(a), s=sin(a); vec3 r=vec3(p.x*c-p.z*s, p.y*0.85-p.z*0.2, p.x*s+p.z*c); vZ=r.z; gl_Position=vec4(r.x*0.7, r.y*0.8, 0.0, 1.4 + r.z*0.4); }';
+      const fs = 'precision mediump float; varying float vZ; void main(){ float shade=0.55 + 0.45*vZ; gl_FragColor=vec4(0.95*shade, 0.35*shade, 0.25 + 0.4*shade, 1.0); }';
+      const compile = (type, src) => { const sh = gl.createShader(type); gl.shaderSource(sh, src); gl.compileShader(sh); return sh; };
+      program = gl.createProgram();
+      gl.attachShader(program, compile(gl.VERTEX_SHADER, vs));
+      gl.attachShader(program, compile(gl.FRAGMENT_SHADER, fs));
+      gl.linkProgram(program);
+      uAngleLoc = gl.getUniformLocation(program, 'a');
+      const verts = new Float32Array([
+        0, 0.75, 0,  -0.65, -0.4, 0.45,  0.65, -0.4, 0.45,
+        0, 0.75, 0,   0.65, -0.4, 0.45,  0, -0.4, -0.7,
+        0, 0.75, 0,   0, -0.4, -0.7,    -0.65, -0.4, 0.45,
+        -0.65, -0.4, 0.45, 0.65, -0.4, 0.45, 0, -0.4, -0.7
+      ]);
+      buf = gl.createBuffer();
+      gl.bindBuffer(gl.ARRAY_BUFFER, buf);
+      gl.bufferData(gl.ARRAY_BUFFER, verts, gl.STATIC_DRAW);
+    }
+
+    function draw() {
+      if (!gl || gl.isContextLost() || !program) return;
+      const dpr = Math.min(window.devicePixelRatio || 1, 2);
+      const w = Math.floor(canvas.clientWidth * dpr) || 900;
+      const h = Math.floor(canvas.clientHeight * dpr) || 600;
+      if (canvas.width !== w || canvas.height !== h) { canvas.width = w; canvas.height = h; }
+      gl.viewport(0, 0, canvas.width, canvas.height);
+      gl.enable(gl.DEPTH_TEST);
+      gl.clearColor(0.04, 0.05, 0.08, 1.0);
+      gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
+      gl.useProgram(program);
+      const loc = gl.getAttribLocation(program, 'p');
+      gl.bindBuffer(gl.ARRAY_BUFFER, buf);
+      gl.enableVertexAttribArray(loc);
+      gl.vertexAttribPointer(loc, 3, gl.FLOAT, false, 0, 0);
+      gl.uniform1f(uAngleLoc, currentAngle);
+      gl.drawArrays(gl.TRIANGLES, 0, 12);
+    }
+
+    function onScroll() {
+      const maxS = Math.max(1, document.documentElement.scrollHeight - window.innerHeight);
+      const prog = Math.min(1, Math.max(0, window.scrollY / maxS));
+      targetAngle = 0.4 + prog * Math.PI * 2;
+      document.documentElement.setAttribute('data-scroll-progress', prog.toFixed(3));
+      readout.style.transform = 'translate3d(' + (prog * 36).toFixed(1) + 'px, 0, 0)';
+      readout.textContent = 'ROTATION: ' + targetAngle.toFixed(2) + ' rad';
+    }
+
+    window.addEventListener('scroll', onScroll, { passive: true });
+    canvas.addEventListener('webglcontextlost', (e) => { e.preventDefault(); cancelAnimationFrame(rafId); });
+    canvas.addEventListener('webglcontextrestored', () => { initGl(); draw(); loop(); });
+
+    function loop() {
+      currentAngle += (targetAngle - currentAngle) * 0.14;
+      draw();
+      rafId = requestAnimationFrame(loop);
+    }
+    initGl();
+    draw();
+    loop();
+  </script>
+</body>
+</html>

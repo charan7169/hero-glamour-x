@@ -358,8 +358,34 @@ export function createMcpServer(): McpServer {
     },
     async ({ query, topK, category, epistemicType, projectId, minConfidence }) => {
       const store = getSharedKnowledgeStore();
-      const hits = store.retrieveHybrid({ query, topK, category, epistemicType, projectId: projectId ?? null, minConfidence });
-      return { content: [{ type: "text", text: JSON.stringify(hits, null, 2) }] };
+      const res = await store.retrieveHybridWithAbstentionAsync({
+        query,
+        topK,
+        category,
+        epistemicType,
+        projectId: projectId ?? null,
+        minConfidence,
+      });
+      return { content: [{ type: "text", text: JSON.stringify(res, null, 2) }] };
+    }
+  );
+
+  server.tool(
+    "get_embedding_status",
+    "Report active embedding provider/model, fallback status, and stored vector model distribution in SQLite.",
+    {},
+    async () => {
+      return { content: [{ type: "text", text: JSON.stringify(getSharedKnowledgeStore().getEmbeddingStatus(), null, 2) }] };
+    }
+  );
+
+  server.tool(
+    "reindex_embeddings",
+    "Recompute stored knowledge embeddings using the currently configured semantic embedding provider so all vectors share compatible dimensions.",
+    {},
+    async () => {
+      const res = await getSharedKnowledgeStore().reindexEmbeddings();
+      return { content: [{ type: "text", text: JSON.stringify(res, null, 2) }] };
     }
   );
 
@@ -805,23 +831,107 @@ export function createMcpServer(): McpServer {
 
   server.tool(
     "execute_learning_workflow",
-    "Execute the full 12-step persistent learning workflow (goal -> research -> discovery -> evidence -> extraction -> Playwright experiment -> runtime eval -> licensing -> proposal -> approval -> persistence -> retrieval verification).",
+    "Execute the persistent 12-step learning workflow. Requires task-specific prototypeHtml (if omitted, marks job awaiting_implementation instead of faking a generic prototype).",
     {
       command: z.string().min(5),
       liveFetch: z.boolean().default(false),
-      runBrowserExperiment: z.boolean().default(true),
       autoApproveVerified: z.boolean().default(false),
       projectId: z.string().optional(),
+      callerProjectId: z.string().optional(),
+      prototypeHtml: z.string().optional(),
+      patternCategory: z
+        .enum([
+          "hero-sections", "navigation-systems", "cinematic-preloaders", "editorial-layouts",
+          "horizontal-scrolling", "scroll-driven-3d", "rotating-objects", "exploded-3d-views",
+          "camera-fly-throughs", "shader-transitions", "image-distortion", "kinetic-typography",
+          "interactive-galleries", "audio-interfaces", "product-showcases", "portfolio-layouts",
+          "mobile-interactions", "page-transitions", "microinteractions", "accessible-animation",
+        ])
+        .optional(),
+      expectedInteractions: z.array(z.enum(["scroll", "webgl", "reduced-motion", "keyboard"])).optional(),
+      resumeJobId: z.string().optional(),
     },
-    async ({ command, liveFetch, runBrowserExperiment, autoApproveVerified, projectId }) => {
+    async ({ command, liveFetch, autoApproveVerified, projectId, callerProjectId, prototypeHtml, patternCategory, expectedInteractions, resumeJobId }) => {
       const job = await getSharedWorkflowEngine().executeLearningWorkflow({
         command,
         liveFetch,
-        runBrowserExperiment,
         autoApproveVerified,
         projectId: projectId ?? null,
+        callerProjectId: callerProjectId ?? null,
+        prototypeHtml,
+        patternCategory: patternCategory as PatternCategory | undefined,
+        expectedInteractions,
+        resumeJobId,
       });
       return { content: [{ type: "text", text: JSON.stringify(job, null, 2) }] };
+    }
+  );
+
+  server.tool(
+    "submit_research_and_experiment",
+    "Host-assisted contract for Antigravity to submit verified research findings, visual observations, original prototype code, expected interactions, and provenance; validates in Playwright and persists only verified patterns.",
+    {
+      referenceUrl: z.string().url(),
+      creativeConcept: z.string().min(5),
+      visualObservations: z.string().min(5),
+      transferablePrinciples: z.array(z.string()).min(1),
+      licenseStatus: z.string().min(2),
+      experimentName: z.string().min(2),
+      patternCategory: z
+        .enum([
+          "hero-sections", "navigation-systems", "cinematic-preloaders", "editorial-layouts",
+          "horizontal-scrolling", "scroll-driven-3d", "rotating-objects", "exploded-3d-views",
+          "camera-fly-throughs", "shader-transitions", "image-distortion", "kinetic-typography",
+          "interactive-galleries", "audio-interfaces", "product-showcases", "portfolio-layouts",
+          "mobile-interactions", "page-transitions", "microinteractions", "accessible-animation",
+        ]),
+      mode: ModeEnum,
+      prototypeHtml: z.string().min(40),
+      expectedInteractions: z.array(z.enum(["scroll", "webgl", "reduced-motion", "keyboard"])).default([]),
+      autoApproveIfVerified: z.boolean().default(false),
+      projectId: z.string().optional(),
+    },
+    async (args) => {
+      const store = getSharedKnowledgeStore();
+      const exp = await runDesignExperimentWithBrowser({
+        store,
+        patterns: getSharedPatternLibrary(),
+        name: args.experimentName,
+        category: args.patternCategory as PatternCategory,
+        mode: args.mode,
+        code: args.prototypeHtml,
+        expectedInteractions: args.expectedInteractions,
+      });
+      const prop = proposeKnowledgeUpdate(store, {
+        action: "add",
+        outcomeType: exp.passed ? "verified_outcome" : "failure",
+        category: "pattern",
+        epistemicType: args.projectId ? "project-specific" : "universal",
+        title: `${args.experimentName}: ${args.creativeConcept}`,
+        content: `Visual observations: ${args.visualObservations}. Principles: ${args.transferablePrinciples.join("; ")}. Pattern: ${exp.patternId}. Runtime verified: ${exp.runtimeVerified}.`,
+        tags: [args.patternCategory, args.mode, "host-assisted-research"],
+        sourceUrl: args.referenceUrl,
+        provenance: exp.runtimeVerified ? "verified-browser-audit" : "host-submission-failed-runtime",
+        license: args.licenseStatus,
+        projectId: args.projectId ?? null,
+        evidence: {
+          referenceUrl: args.referenceUrl,
+          failedCriteria: exp.failedCriteria,
+          screenshots: exp.browserEvidence?.screenshotPaths ?? [],
+        },
+      });
+      let reviewStatus = "pending_review";
+      if (prop.acceptedForReview && prop.proposal && args.autoApproveIfVerified && exp.executed && exp.runtimeVerified && exp.passed) {
+        const rev = reviewKnowledgeProposal(store, {
+          proposalId: prop.proposal.id,
+          decision: "approve",
+          reviewer: "host-verified-gate",
+        });
+        reviewStatus = rev.status;
+      }
+      return {
+        content: [{ type: "text", text: JSON.stringify({ experiment: exp, proposalId: prop.proposal?.id ?? null, reviewStatus }, null, 2) }],
+      };
     }
   );
 

@@ -106,11 +106,14 @@ export async function runDesignExperimentWithBrowser(params: {
   mode: DesignModeId;
   code: string;
   suitableIndustries?: string[];
+  expectedInteractions?: Array<"scroll" | "webgl" | "reduced-motion" | "keyboard">;
   workspaceRoot?: string;
 }): Promise<{
+  executed: boolean;
   passed: boolean;
   blockedBySandbox: boolean;
   runtimeVerified: boolean;
+  failedCriteria: string[];
   patternId?: string;
   sandboxPath?: string;
   browserEvidence?: BrowserInspectionEvidence;
@@ -123,7 +126,7 @@ export async function runDesignExperimentWithBrowser(params: {
   const securityViolations = DANGEROUS_PATTERNS.filter(([rx]) => rx.test(params.code)).map(([, msg]) => msg);
   if (securityViolations.length > 0) {
     params.store.logAudit("experiment_blocked_sandbox", "experiment-lab", null, { name: params.name, securityViolations });
-    return { passed: false, blockedBySandbox: true, runtimeVerified: false, securityViolations };
+    return { executed: false, passed: false, blockedBySandbox: true, runtimeVerified: false, failedCriteria: ["sandbox-security"], securityViolations };
   }
 
   fs.mkdirSync(sandboxDir, { recursive: true });
@@ -141,26 +144,53 @@ export async function runDesignExperimentWithBrowser(params: {
     platform: "web",
     browserTelemetry: browserEvidence.runtimeVerified
       ? {
+          runtimeVerified: true,
           testedViewports: browserEvidence.viewportsTested,
           consoleErrors: [...browserEvidence.consoleErrors, ...browserEvidence.pageErrors],
           screenshotPaths: browserEvidence.screenshotPaths,
-          lcpMs: browserEvidence.metrics.loadMs || browserEvidence.metrics.domContentLoadedMs,
+          lcpMs: browserEvidence.metrics.lcpMs ?? undefined,
           webglContextLostHandled: browserEvidence.metrics.webglContextRecovered ?? undefined,
-          functionalChecksPassed: browserEvidence.metrics.scrollWorked ? ["scroll", "keyboard-tab"] : [],
+          functionalChecksPassed: [
+            ...(browserEvidence.metrics.scrollAnimationResponded ? ["scroll"] : []),
+            ...(browserEvidence.metrics.keyboardTabFocused ? ["keyboard-tab"] : []),
+            ...(browserEvidence.metrics.reducedMotionBehaviorChanged ? ["reduced-motion"] : []),
+          ],
         }
       : undefined,
   });
+
+  const failedCriteria: string[] = [];
+  if (!browserEvidence.executed || !browserEvidence.runtimeVerified) failedCriteria.push("browser-execution-failed");
+  if (browserEvidence.consoleErrors.length > 0 || browserEvidence.pageErrors.length > 0) failedCriteria.push("runtime-console-errors");
+  if (browserEvidence.metrics.horizontalOverflowDesktopPx > 0) failedCriteria.push("desktop-overflow");
+  if (browserEvidence.metrics.horizontalOverflowTabletPx > 0) failedCriteria.push("tablet-overflow");
+  if (browserEvidence.metrics.horizontalOverflowMobilePx > 0) failedCriteria.push("mobile-overflow");
+
+  for (const req of params.expectedInteractions ?? []) {
+    if (req === "scroll" && (!browserEvidence.metrics.pageScrollable || browserEvidence.metrics.scrollDeltaPx <= 0 || !browserEvidence.metrics.scrollAnimationResponded)) {
+      failedCriteria.push("scroll-animation-unverified");
+    }
+    if (req === "webgl" && (!browserEvidence.metrics.webglDetected || !browserEvidence.metrics.webglRenderedNonZeroPixels || browserEvidence.metrics.webglContextRecovered !== true)) {
+      failedCriteria.push("webgl-pixel-or-recovery-unverified");
+    }
+    if (req === "reduced-motion" && !browserEvidence.metrics.reducedMotionBehaviorChanged) {
+      failedCriteria.push("reduced-motion-behavior-unchanged");
+    }
+    if (req === "keyboard" && !browserEvidence.metrics.keyboardTabFocused) {
+      failedCriteria.push("keyboard-focus-unverified");
+    }
+  }
 
   fs.writeFileSync(path.join(sandboxDir, "browser-evidence.json"), JSON.stringify(browserEvidence, null, 2), "utf-8");
   fs.writeFileSync(path.join(sandboxDir, "evaluation.json"), JSON.stringify(evaluation, null, 2), "utf-8");
 
   const criticals = evaluation.findings.filter((f) => f.severity === "critical");
-  const hasRuntimeErrors = browserEvidence.consoleErrors.length > 0 || browserEvidence.pageErrors.length > 0;
   const passed =
+    browserEvidence.executed &&
+    browserEvidence.runtimeVerified &&
     criticals.length === 0 &&
-    !hasRuntimeErrors &&
-    evaluation.compositeScore >= 70 &&
-    browserEvidence.metrics.horizontalOverflowMobilePx === 0;
+    failedCriteria.length === 0 &&
+    evaluation.compositeScore >= 70;
 
   const patternId = `exp-${slug}`;
   params.patterns.savePattern({
@@ -173,12 +203,12 @@ export async function runDesignExperimentWithBrowser(params: {
     dependencies: [],
     sourceProvenance: `Playwright Experiment Lab (${sandboxDir})`,
     licensingStatus: "MIT (Original Experiment)",
-    performanceCharacteristics: `DCL ${browserEvidence.metrics.domContentLoadedMs}ms, Load ${browserEvidence.metrics.loadMs}ms`,
-    accessibilityConsiderations: `Missing alt: ${browserEvidence.metrics.missingAltImages}, Small mobile targets: ${browserEvidence.metrics.smallTapTargetsMobile}`,
-    responsiveBehavior: `Desktop overflow ${browserEvidence.metrics.horizontalOverflowDesktopPx}px, Mobile overflow ${browserEvidence.metrics.horizontalOverflowMobilePx}px`,
-    knownLimitations: browserEvidence.runtimeVerified ? "Playwright sandboxed verification complete." : `Browser unverified: ${browserEvidence.error || "unknown"}`,
+    performanceCharacteristics: `LCP ${browserEvidence.metrics.lcpMs ?? "n/a"}ms, DCL ${browserEvidence.metrics.domContentLoadedMs}ms`,
+    accessibilityConsiderations: `Missing alt: ${browserEvidence.metrics.missingAltImages}, Keyboard Tab: ${browserEvidence.metrics.keyboardTabFocused}, Reduced motion changed: ${browserEvidence.metrics.reducedMotionBehaviorChanged}`,
+    responsiveBehavior: `Overflow (D/T/M): ${browserEvidence.metrics.horizontalOverflowDesktopPx}/${browserEvidence.metrics.horizontalOverflowTabletPx}/${browserEvidence.metrics.horizontalOverflowMobilePx}px`,
+    knownLimitations: failedCriteria.length ? `Failed criteria: ${failedCriteria.join(", ")}` : "Playwright sandboxed verification passed all requested criteria.",
     testedExample: params.code.slice(0, 1200),
-    validationStatus: passed && browserEvidence.runtimeVerified ? "validated" : "failed",
+    validationStatus: passed ? "validated" : "failed",
     version: 1,
     updatedAt: new Date().toISOString(),
   });
@@ -186,14 +216,17 @@ export async function runDesignExperimentWithBrowser(params: {
   params.store.logAudit(passed ? "experiment_runtime_validated" : "experiment_runtime_failed", "playwright-lab", null, {
     patternId,
     runtimeVerified: browserEvidence.runtimeVerified,
+    failedCriteria,
     score: evaluation.compositeScore,
     screenshots: browserEvidence.screenshotPaths.length,
   });
 
   return {
+    executed: browserEvidence.executed,
     passed,
     blockedBySandbox: false,
     runtimeVerified: browserEvidence.runtimeVerified,
+    failedCriteria,
     patternId,
     sandboxPath: sandboxDir,
     browserEvidence,

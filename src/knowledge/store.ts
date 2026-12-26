@@ -6,6 +6,7 @@ import { redactDeep, redactSecrets } from "../security/guard.js";
 import {
   computeLexicalSemanticEmbedding,
   generateEmbedding,
+  getActiveEmbeddingConfig,
   chunkDocument,
 } from "./embeddings.js";
 
@@ -569,6 +570,53 @@ export class KnowledgeStore {
     });
   }
 
+  public upsertWithEmbedding(item: KnowledgeItem, vector: Float32Array, modelId: string) {
+    this.withTransaction(() => {
+      this.upsertKnowledgeItemRaw(
+        { ...item, embeddingModel: modelId, embeddingDim: vector.length },
+        { vector, modelId, dimensions: vector.length }
+      );
+    });
+  }
+
+  public getEmbeddingStatus() {
+    const config = getActiveEmbeddingConfig();
+    const rows = this.db
+      .prepare("SELECT embedding_model, embedding_dim, COUNT(*) as cnt FROM knowledge_items GROUP BY embedding_model, embedding_dim")
+      .all() as Array<{ embedding_model: string; embedding_dim: number; cnt: number }>;
+    return {
+      activeConfig: config,
+      storedModels: rows.map((r) => ({
+        modelId: r.embedding_model,
+        dimensions: r.embedding_dim,
+        itemCount: r.cnt,
+      })),
+    };
+  }
+
+  public async reindexEmbeddings(customEmbedder?: (text: string) => Promise<{ vector: Float32Array; modelId: string; dimensions: number }>) {
+    const rows = this.db.prepare("SELECT * FROM knowledge_items").all() as Array<Record<string, unknown>>;
+    const items = rows.map((r) => this.rowToItem(r));
+    const results: Array<{ vector: Float32Array; modelId: string; dimensions: number }> = [];
+    for (const item of items) {
+      const text = `${item.title} ${item.content} ${item.tags.join(" ")}`;
+      const emb = customEmbedder ? await customEmbedder(text) : await generateEmbedding(text);
+      results.push(emb);
+    }
+    this.withTransaction(() => {
+      items.forEach((item, idx) => {
+        const emb = results[idx];
+        this.upsertKnowledgeItemRaw({ ...item, embeddingModel: emb.modelId, embeddingDim: emb.dimensions }, emb);
+      });
+      this.logAudit("embeddings_reindexed", "system", null, {
+        count: items.length,
+        modelId: results[0]?.modelId ?? "none",
+        dimensions: results[0]?.dimensions ?? 0,
+      });
+    });
+    return { reindexedCount: items.length, modelId: results[0]?.modelId ?? "none", dimensions: results[0]?.dimensions ?? 0 };
+  }
+
   public async ingestChunkedDocument(params: {
     baseId: string;
     category: KnowledgeCategory;
@@ -650,23 +698,17 @@ export class KnowledgeStore {
     };
   }
 
-  public retrieveHybridWithAbstention(params: {
-    query: string;
-    topK?: number;
+  private fetchCandidates(params: {
     category?: KnowledgeCategory;
     epistemicType?: EpistemicType;
     projectId?: string | null;
     callerProjectId?: string | null;
     includeStatuses?: ValidationStatus[];
     minConfidence?: number;
-    minRelevanceThreshold?: number;
-  }): { abstained: boolean; reason: string | null; hits: RetrievalHit[] } {
+  }) {
     this.authorizeProjectAccess(params.projectId, params.callerProjectId);
-
-    const topK = Math.max(1, Math.min(25, params.topK ?? 6));
     const statuses = params.includeStatuses ?? ["trusted", "validated"];
     const minConf = params.minConfidence ?? 0;
-    const minRel = params.minRelevanceThreshold ?? 0.14;
 
     const whereClauses: string[] = [
       `validation_status IN (${statuses.map(() => "?").join(",")})`,
@@ -680,7 +722,6 @@ export class KnowledgeStore {
     } else {
       whereClauses.push("project_id IS NULL");
     }
-
     if (params.category) {
       whereClauses.push("category = ?");
       bindValues.push(params.category);
@@ -690,16 +731,27 @@ export class KnowledgeStore {
       bindValues.push(params.epistemicType);
     }
 
-    const candidates = this.db
+    return this.db
       .prepare(`SELECT * FROM knowledge_items WHERE ${whereClauses.join(" AND ")}`)
       .all(...bindValues) as Array<Record<string, unknown>>;
+  }
 
+  private scoreCandidatesHybrid(
+    candidates: Array<Record<string, unknown>>,
+    query: string,
+    queryEmb: Float32Array,
+    queryModelId: string,
+    params: { topK?: number; projectId?: string | null; minRelevanceThreshold?: number }
+  ): { abstained: boolean; reason: string | null; hits: RetrievalHit[]; skippedIncompatibleModels: number } {
     if (candidates.length === 0) {
-      return { abstained: true, reason: "No knowledge items matched metadata filters.", hits: [] };
+      return { abstained: true, reason: "No knowledge items matched metadata filters.", hits: [], skippedIncompatibleModels: 0 };
     }
 
+    const topK = Math.max(1, Math.min(25, params.topK ?? 6));
+    const minRel = params.minRelevanceThreshold ?? 0.14;
+
     const ftsRankMap = new Map<string, number>();
-    const ftsQuery = sanitizeFtsQuery(params.query);
+    const ftsQuery = sanitizeFtsQuery(query);
     if (ftsQuery) {
       const ftsRows = this.db
         .prepare("SELECT scoped_id, bm25(knowledge_fts) as bm FROM knowledge_fts WHERE knowledge_fts MATCH ? ORDER BY bm ASC LIMIT 50")
@@ -707,7 +759,7 @@ export class KnowledgeStore {
       ftsRows.forEach((r, idx) => ftsRankMap.set(r.scoped_id, idx + 1));
     }
 
-    const queryEmb = computeLocalEmbedding(params.query);
+    let skippedIncompatibleModels = 0;
     const semanticScored = candidates.map((row) => {
       const rawBuf = row.embedding_blob as Uint8Array;
       const itemEmb = new Float32Array(
@@ -715,11 +767,15 @@ export class KnowledgeStore {
         rawBuf.byteOffset,
         rawBuf.byteLength / Float32Array.BYTES_PER_ELEMENT
       );
-      const semantic = itemEmb.length === queryEmb.length ? cosineSimilarity(queryEmb, itemEmb) : 0;
+      const itemDim = itemEmb.length;
+      const compatible = itemDim === queryEmb.length;
+      if (!compatible) skippedIncompatibleModels += 1;
+      const semantic = compatible ? cosineSimilarity(queryEmb, itemEmb) : 0;
       return {
         scopedId: String(row.scoped_id),
         item: this.rowToItem(row),
         semantic,
+        compatible,
       };
     });
 
@@ -729,11 +785,11 @@ export class KnowledgeStore {
 
     const k = 60;
     const fused: RetrievalHit[] = semanticScored
-      .filter((entry) => ftsRankMap.has(entry.scopedId) || entry.semantic >= minRel)
-      .map(({ scopedId, item, semantic }) => {
+      .filter((entry) => ftsRankMap.has(entry.scopedId) || (entry.compatible && entry.semantic >= minRel))
+      .map(({ scopedId, item, semantic, compatible }) => {
         const kwRank = ftsRankMap.get(scopedId) ?? null;
         const semRank = semanticRankMap.get(scopedId) ?? 999;
-        const rrf = (kwRank ? 1.25 / (k + kwRank) : 0) + 1.0 / (k + semRank);
+        const rrf = (kwRank ? 1.25 / (k + kwRank) : 0) + (compatible ? 1.0 / (k + semRank) : 0);
         const authorityBoost = 0.8 + 0.2 * (item.credibilityScore * item.confidence);
         const projectBoost = params.projectId && item.projectId === params.projectId ? 1.15 : 1.0;
         const score = Number((rrf * authorityBoost * projectBoost + Math.max(0, semantic) * 0.05).toFixed(6));
@@ -744,16 +800,17 @@ export class KnowledgeStore {
           keywordRank: kwRank,
           semanticScore: Number(semantic.toFixed(4)),
           matchReason: kwRank
-            ? `Hybrid match (FTS5 rank #${kwRank}, semantic ${semantic.toFixed(3)})`
-            : `Semantic match (cosine ${semantic.toFixed(3)})`,
+            ? `Hybrid match (FTS5 rank #${kwRank}, semantic ${semantic.toFixed(3)}, queryModel=${queryModelId})`
+            : `Semantic match (cosine ${semantic.toFixed(3)}, queryModel=${queryModelId})`,
         };
       });
 
     if (fused.length === 0) {
       return {
         abstained: true,
-        reason: `No knowledge item met minimum relevance threshold (${minRel}) or keyword match for query "${params.query}".`,
+        reason: `No knowledge item met minimum relevance threshold (${minRel}) or keyword match for query "${query}".`,
         hits: [],
+        skippedIncompatibleModels,
       };
     }
 
@@ -761,7 +818,59 @@ export class KnowledgeStore {
       abstained: false,
       reason: null,
       hits: fused.sort((a, b) => b.score - a.score).slice(0, topK),
+      skippedIncompatibleModels,
     };
+  }
+
+  public async retrieveHybridWithAbstentionAsync(
+    params: {
+      query: string;
+      topK?: number;
+      category?: KnowledgeCategory;
+      epistemicType?: EpistemicType;
+      projectId?: string | null;
+      callerProjectId?: string | null;
+      includeStatuses?: ValidationStatus[];
+      minConfidence?: number;
+      minRelevanceThreshold?: number;
+    },
+    customEmbedder?: (text: string) => Promise<{ vector: Float32Array; modelId: string; dimensions: number; provider?: string; fallbackUsed?: boolean }>
+  ) {
+    const candidates = this.fetchCandidates(params);
+    const emb = customEmbedder ? await customEmbedder(params.query) : await generateEmbedding(params.query);
+    const scored = this.scoreCandidatesHybrid(candidates, params.query, emb.vector, emb.modelId, params);
+    return {
+      ...scored,
+      activeEmbeddingModel: emb.modelId,
+      activeEmbeddingDim: emb.dimensions,
+      embeddingProvider: emb.provider ?? "custom",
+      fallbackUsed: emb.fallbackUsed ?? false,
+    };
+  }
+
+  public async retrieveHybridAsync(
+    params: Parameters<KnowledgeStore["retrieveHybridWithAbstentionAsync"]>[0],
+    customEmbedder?: Parameters<KnowledgeStore["retrieveHybridWithAbstentionAsync"]>[1]
+  ): Promise<RetrievalHit[]> {
+    const res = await this.retrieveHybridWithAbstentionAsync(params, customEmbedder);
+    return res.hits;
+  }
+
+  public retrieveHybridWithAbstention(params: {
+    query: string;
+    topK?: number;
+    category?: KnowledgeCategory;
+    epistemicType?: EpistemicType;
+    projectId?: string | null;
+    callerProjectId?: string | null;
+    includeStatuses?: ValidationStatus[];
+    minConfidence?: number;
+    minRelevanceThreshold?: number;
+  }): { abstained: boolean; reason: string | null; hits: RetrievalHit[] } {
+    const candidates = this.fetchCandidates(params);
+    const queryEmb = computeLocalEmbedding(params.query);
+    const res = this.scoreCandidatesHybrid(candidates, params.query, queryEmb, "lexical-semantic-v2.1-128d", params);
+    return { abstained: res.abstained, reason: res.reason, hits: res.hits };
   }
 
   public retrieveHybrid(params: {
@@ -885,8 +994,14 @@ export class KnowledgeStore {
 
   private createSnapshotRaw(reason: string): number {
     const rows = this.db.prepare("SELECT * FROM knowledge_items ORDER BY scoped_id ASC").all() as Array<Record<string, unknown>>;
-    const items = rows.map((r) => this.rowToItem(r));
-    const safePayload = JSON.stringify(redactDeep(items).value);
+    const itemsWithVectors = rows.map((r) => {
+      const rawBuf = r.embedding_blob as Uint8Array;
+      return {
+        ...this.rowToItem(r),
+        embeddingBlobBase64: Buffer.from(rawBuf.buffer, rawBuf.byteOffset, rawBuf.byteLength).toString("base64"),
+      };
+    });
+    const safePayload = JSON.stringify(redactDeep(itemsWithVectors).value);
     const res = this.db
       .prepare("INSERT INTO knowledge_snapshots (reason, snapshot_json, created_at) VALUES (?, ?, ?)")
       .run(redactSecrets(reason).sanitized, safePayload, new Date().toISOString());
@@ -907,10 +1022,21 @@ export class KnowledgeStore {
         throw new Error(`Snapshot version ${snapshotVersion} not found.`);
       }
 
-      const items = JSON.parse(row.snapshot_json) as KnowledgeItem[];
+      const items = JSON.parse(row.snapshot_json) as Array<KnowledgeItem & { embeddingBlobBase64?: string }>;
       this.db.exec("DELETE FROM knowledge_items; DELETE FROM knowledge_fts;");
-      for (const item of items) {
-        this.upsertKnowledgeItemRaw(item);
+      for (const entry of items) {
+        const { embeddingBlobBase64, ...item } = entry;
+        if (embeddingBlobBase64) {
+          const buf = Buffer.from(embeddingBlobBase64, "base64");
+          const vec = new Float32Array(buf.buffer, buf.byteOffset, buf.byteLength / Float32Array.BYTES_PER_ELEMENT);
+          this.upsertKnowledgeItemRaw(item, {
+            vector: vec,
+            modelId: item.embeddingModel ?? "restored-snapshot",
+            dimensions: item.embeddingDim ?? vec.length,
+          });
+        } else {
+          this.upsertKnowledgeItemRaw(item);
+        }
       }
       this.logAudit("knowledge_rollback", actor, null, { snapshotVersion, restoredCount: items.length });
       return { restoredCount: items.length, snapshotVersion };
