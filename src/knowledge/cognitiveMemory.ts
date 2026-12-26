@@ -100,8 +100,8 @@ export class CognitiveMemoryEngine {
         layer: "negative",
         projectId: params.projectId ?? null,
         domain: signal.domain,
-        title: `Avoid: ${params.failed.slice(0, 64)}`,
-        content: `Observed failure during "${params.requested}": ${params.failed}`,
+        title: `Avoid: ${params.failed}`,
+        content: `Observed failure during "${params.requested}": ${params.failed} (Evidence: ${params.evidence})`,
         evidence: params.evidence,
         outcome: "failure",
         confidence: 0.85,
@@ -118,16 +118,18 @@ export class CognitiveMemoryEngine {
     };
   }
 
-  public listNegativeMemories(domain?: string, limit = 10): MemoryRecord[] {
-    const rows = domain && domain !== "general"
-      ? (this.store
-          .getRawDb()
-          .prepare("SELECT * FROM cognitive_memories WHERE layer = 'negative' AND (domain = ? OR domain = 'general') ORDER BY created_at DESC LIMIT ?")
-          .all(domain, limit) as Array<Record<string, unknown>>)
-      : (this.store
-          .getRawDb()
-          .prepare("SELECT * FROM cognitive_memories WHERE layer = 'negative' ORDER BY created_at DESC LIMIT ?")
-          .all(limit) as Array<Record<string, unknown>>);
+  public listNegativeMemories(domain?: string, limit = 10, projectId?: string | null): MemoryRecord[] {
+    const scopeClause = projectId ? "(project_id IS NULL OR project_id = ?)" : "project_id IS NULL";
+    const scopeParams: Array<string | number> = projectId ? [projectId] : [];
+    const hasDomain = Boolean(domain && domain !== "general");
+    const sql = hasDomain
+      ? `SELECT * FROM cognitive_memories WHERE layer = 'negative' AND ${scopeClause} AND (domain = ? OR domain = 'general') ORDER BY created_at DESC LIMIT ?`
+      : `SELECT * FROM cognitive_memories WHERE layer = 'negative' AND ${scopeClause} ORDER BY created_at DESC LIMIT ?`;
+    const params: Array<string | number> = hasDomain
+      ? [...scopeParams, String(domain), limit]
+      : [...scopeParams, limit];
+
+    const rows = this.store.getRawDb().prepare(sql).all(...params) as Array<Record<string, unknown>>;
 
     return rows.map((r) => ({
       id: String(r.id),
@@ -150,7 +152,7 @@ export class CognitiveMemoryEngine {
       topK: 5,
       projectId: projectId ?? null,
     });
-    const negativeMemories = this.listNegativeMemories(signal.domain, 5);
+    const negativeMemories = this.listNegativeMemories(signal.domain, 5, projectId);
 
     const hasDomainHit =
       signal.domain !== "general" &&
@@ -178,7 +180,7 @@ export class CognitiveMemoryEngine {
       relevantNegativeMemories: negativeMemories.length,
       recommendedAction,
       topMatches: retrieval.hits.slice(0, 3).map((h) => ({ id: h.item.id, title: h.item.title })),
-      avoidanceReminders: negativeMemories.map((m) => m.title),
+      avoidanceReminders: negativeMemories.map((m) => m.content),
     };
   }
 

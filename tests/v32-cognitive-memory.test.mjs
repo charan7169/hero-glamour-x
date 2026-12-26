@@ -22,8 +22,15 @@ test("V3.2 Cognitive Memory: reflection persists episodic + negative memory with
   assert.ok(res.episodicId);
   assert.ok(res.negativeId);
 
-  const neg = cog.listNegativeMemories("motorcycle-bike", 5);
-  assert.ok(neg.length >= 1, "Should retrieve stored negative memory for motorcycle-bike");
+  const negSame = cog.listNegativeMemories("motorcycle-bike", 5, "proj-test");
+  assert.ok(negSame.length >= 1, "Should retrieve stored negative memory for owning project");
+  assert.ok(negSame[0].content.includes("Header clicks blocked by video z-index on desktop"), "Should preserve complete untruncated failure details");
+
+  const negOther = cog.listNegativeMemories("motorcycle-bike", 5, "proj-unrelated");
+  assert.equal(negOther.length, 0, "Project-specific negative memory MUST NOT leak into unrelated projectId");
+
+  const negGlobal = cog.listNegativeMemories("motorcycle-bike", 5, null);
+  assert.equal(negGlobal.length, 0, "Project-specific negative memory MUST NOT leak into global queries");
   store.close();
 });
 
