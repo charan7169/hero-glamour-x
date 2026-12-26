@@ -141,12 +141,45 @@ export function bindVinylDiscography(wheel: HTMLElement, prevBtn: HTMLButtonElem
   },
 ];
 
+const TECHNIQUE_TAXONOMY: Record<MotionRecipe["category"], string[]> = {
+  "camera-flythrough": [
+    "camera", "fly-through", "flythrough", "flight", "spline", "spatial journey",
+    "camera path", "scroll-controlled camera", "3d camera", "orbit journey",
+    "cinematic journey", "webgl", "threejs", "three.js", "depth journey",
+  ],
+  "shader-transition": [
+    "shader", "glsl", "uv", "displacement", "liquid", "distortion",
+    "deformation", "dissolve", "fragment", "vertex", "morph", "image transition",
+    "gpu image", "ripple",
+  ],
+  "rotating-discography": [
+    "vinyl", "discography", "record", "records", "turntable", "sleeve", "sleeves",
+    "spinning", "album", "wheel", "archive", "listening", "playback", "track",
+    "audio", "music", "selector", "swipeable", "record collection",
+  ],
+  "scroll-scrub-sequence": [
+    "scrub", "scrubbing", "frame sequence", "image sequence", "moving frames",
+    "frame-by-frame", "scroll video", "timeline", "checkpoint",
+  ],
+  "kinetic-typography": [
+    "kinetic", "typography", "text choreography", "split text", "line reveal",
+    "animated typography", "type animation", "masked text", "headline reveal",
+  ],
+};
+
 export function searchMotionRecipes(query: string, limit = 5): MotionRecipe[] {
   const q = query.toLowerCase();
-  const tokens = q.split(/\s+/).filter((t) => t.length >= 2);
+  const tokens = q
+    .replace(/[^a-z0-9\s-]+/g, " ")
+    .split(/\s+/)
+    .filter((t) => t.length >= 3);
+
   return V4_MOTION_RECIPES.map((r) => {
     const hay = `${r.id} ${r.title} ${r.category} ${r.tags.join(" ")} ${r.industries.join(" ")}`.toLowerCase();
-    const score = tokens.reduce((sum, t) => sum + (hay.includes(t) ? 1 : 0), 0);
+    const tokenScore = tokens.reduce((sum, t) => sum + (hay.includes(t) ? 1 : 0), 0);
+    const taxonomyTerms = TECHNIQUE_TAXONOMY[r.category] || [];
+    const taxScore = taxonomyTerms.reduce((sum, term) => sum + (q.includes(term) ? (term.includes(" ") ? 2.5 : 1.5) : 0), 0);
+    const score = tokenScore + taxScore;
     return { recipe: r, score };
   })
     .filter((x) => x.score > 0 || tokens.length === 0)
