@@ -17,7 +17,7 @@ test("V2.5 P1: Unrelated query abstains cleanly instead of returning random UI/U
 
 test("V2.5 P3: CSS AST evaluator catches fixed-width overflow, removed outline, excessive blur, and infinite animation", () => {
   const poorHtml = `<!doctype html><html><head><style>
-    .wrap { width: 900px; }
+    .wrap { width: 900px; color: #888888; background: #999999; }
     button:focus { outline: none; }
     .glass { backdrop-filter: blur(40px); animation: pulse 1s infinite; }
   </style></head><body><main class="wrap"><div class="glass"><button>Go</button></div></main></body></html>`;
@@ -28,6 +28,7 @@ test("V2.5 P3: CSS AST evaluator catches fixed-width overflow, removed outline, 
   assert.ok(rules.has("focus-outline-removed"), "Should detect focus-outline-removed");
   assert.ok(rules.has("excessive-backdrop-blur"), "Should detect excessive-backdrop-blur");
   assert.ok(rules.has("infinite-animation-no-reduced-motion"), "Should detect infinite-animation-no-reduced-motion");
+  assert.ok(rules.has("low-color-contrast"), "Should detect low-color-contrast");
 });
 
 test("V2.5 P5: Domain-smart video story script tailors direction and scenes by task type", () => {

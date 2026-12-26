@@ -367,6 +367,72 @@ export function evaluateUiLayered(params: {
           });
         }
 
+        const parseHex = (raw: string): [number, number, number] | null => {
+          const m = raw.trim().match(/^#([0-9a-f]{3}|[0-9a-f]{6})$/i);
+          if (!m) return null;
+          let hex = m[1];
+          if (hex.length === 3) hex = hex.split("").map((c) => c + c).join("");
+          return [
+            parseInt(hex.slice(0, 2), 16),
+            parseInt(hex.slice(2, 4), 16),
+            parseInt(hex.slice(4, 6), 16),
+          ];
+        };
+        const relLum = ([r, g, b]: [number, number, number]) => {
+          const lin = [r, g, b].map((c) => {
+            const s = c / 255;
+            return s <= 0.03928 ? s / 12.92 : Math.pow((s + 0.055) / 1.055, 2.4);
+          });
+          return 0.2126 * lin[0] + 0.7152 * lin[1] + 0.0722 * lin[2];
+        };
+        const contrastRatio = (a: [number, number, number], b: [number, number, number]) => {
+          const la = relLum(a);
+          const lb = relLum(b);
+          return (Math.max(la, lb) + 0.05) / (Math.min(la, lb) + 0.05);
+        };
+        let lowContrastCount = 0;
+        let lowContrastSample = "";
+        root.walkRules((rule) => {
+          let fg: [number, number, number] | null = null;
+          let bg: [number, number, number] | null = null;
+          let fgRaw = "";
+          let bgRaw = "";
+          rule.walkDecls((d) => {
+            const p = d.prop.toLowerCase();
+            if (p === "color") {
+              const parsed = parseHex(d.value);
+              if (parsed) { fg = parsed; fgRaw = d.value.trim(); }
+            }
+            if (p === "background-color" || p === "background") {
+              const firstHex = d.value.match(/#[0-9a-f]{3,6}/i)?.[0];
+              if (firstHex) {
+                const parsed = parseHex(firstHex);
+                if (parsed) { bg = parsed; bgRaw = firstHex; }
+              }
+            }
+          });
+          if (fg && bg) {
+            const ratio = contrastRatio(fg, bg);
+            if (ratio < 4.5) {
+              lowContrastCount += 1;
+              if (!lowContrastSample) {
+                lowContrastSample = `${rule.selector} (${fgRaw} on ${bgRaw}, ratio ${ratio.toFixed(2)}:1)`;
+              }
+            }
+          }
+        });
+        if (lowContrastCount > 0) {
+          addFinding({
+            layer: "css-ast",
+            dimension: "accessibility",
+            severity: "critical",
+            confidence: "high",
+            rule: "low-color-contrast",
+            evidence: `CSS AST found ${lowContrastCount} rule(s) below WCAG 2.2 AA 4.5:1 contrast, e.g. ${lowContrastSample}.`,
+            fix: "Increase foreground/background luminance contrast to at least 4.5:1 for normal text (3.0:1 for large text).",
+          });
+        }
+
         if (uses100vhOnly && !usesSafeViewport) {
           addFinding({
             layer: "css-ast",
