@@ -209,19 +209,93 @@ export function generateVideoStoryScript(params: {
   totalDurationSec?: number;
   targetRatios?: string[];
   tone?: string;
+  verifiedFacts?: string[];
 }) {
   const profile = getDomainProfile(params.brief, params.domain);
   const brand = params.brandName || "Your Brand";
   const targetRatios = params.targetRatios?.length ? params.targetRatios : ["16:9", "9:16"];
   const rawTotal = profile.storyArcBeats.reduce((sum, b) => sum + b.durationSec, 0);
-  const desiredTotal = params.totalDurationSec ?? rawTotal;
-  const scale = desiredTotal / rawTotal;
+  const desiredTotal = Math.max(profile.storyArcBeats.length, Math.round(params.totalDurationSec ?? rawTotal));
+
+  // P3: Exact integer duration distribution so sum(durationSec) === desiredTotal
+  const rawScaled = profile.storyArcBeats.map((b) => (b.durationSec / rawTotal) * desiredTotal);
+  const durations = rawScaled.map((v) => Math.max(1, Math.floor(v)));
+  let remainder = desiredTotal - durations.reduce((a, b) => a + b, 0);
+  const order = rawScaled
+    .map((v, idx) => ({ idx, frac: v - Math.floor(v) }))
+    .sort((a, b) => b.frac - a.frac);
+  let ptr = 0;
+  while (remainder > 0) {
+    durations[order[ptr % order.length].idx] += 1;
+    remainder -= 1;
+    ptr += 1;
+  }
+  while (remainder < 0) {
+    const pick = durations.findIndex((d) => d > 1);
+    if (pick === -1) break;
+    durations[pick] -= 1;
+    remainder += 1;
+  }
+
+  // P4 & P5: Actual speakable narration lines without invented product claims
+  const speakableTemplates: Record<DetectedDomain, string[]> = {
+    "voice-artist": [
+      `Every story begins before the picture moves. It begins with ${brand}.`,
+      `From calm storytelling to bold commercial energy, one voice adapts to your message.`,
+      `Recorded cleanly, delivered clearly, and ready for the screen.`,
+      `Ready to bring your script to life? Book a session with ${brand}.`,
+    ],
+    "gym-fitness": [
+      `Show up. Breathe in. This is where ${brand} begins.`,
+      `Focused sessions, real coaching, and steady progress every time you step on the floor.`,
+      `Built around consistency, safe form, and measurable effort.`,
+      `Start your next chapter at ${brand}.`,
+    ],
+    "motorcycle-bike": [
+      `Meet ${brand} — built to own the open road.`,
+      `Engineered around responsive control and unmistakable presence.`,
+      `Balanced stopping confidence and effortless riding posture on every turn.`,
+      `Choose the finish that fits your style and ride with confidence.`,
+      `Experience ${brand} in person. Book your ride today.`,
+    ],
+    "physical-product": [
+      `Take a closer look at ${brand}.`,
+      `Designed for everyday use with clean lines and thoughtful detail.`,
+      `Available in curated finishes to match your setup.`,
+      `Explore ${brand} today.`,
+    ],
+    "saas-tech": [
+      `Less friction. More focus. Welcome to ${brand}.`,
+      `Move from idea to execution in one streamlined workspace.`,
+      `Built to keep your team aligned as you grow.`,
+      `Try ${brand} and see how smoothly your workflow runs.`,
+    ],
+    "music-artist": [
+      `Turn the lights down. Let ${brand} take over.`,
+      `Feel the rhythm build from the very first beat.`,
+      `New music, real energy, live on stage.`,
+      `Stream ${brand} wherever you listen.`,
+    ],
+    "healthcare-trust": [
+      `Thoughtful care starts with listening. Welcome to ${brand}.`,
+      `Clear guidance, experienced professionals, and a calm space for every visit.`,
+      `Scheduling your visit with ${brand} is simple.`,
+    ],
+    "editorial-portfolio": [
+      `Selected work crafted with intention — ${brand}.`,
+      `Every detail shaped through research, iteration, and care.`,
+      `Have a project in mind? Let's talk.`,
+    ],
+  };
+  const narrationLines = speakableTemplates[profile.domain];
+  const verifiedFacts = params.verifiedFacts?.filter(Boolean) ?? [];
 
   let cursor = 0;
   const scenes = profile.storyArcBeats.map((beat, idx) => {
-    const durationSec = Math.max(2, Math.round(beat.durationSec * scale));
+    const durationSec = durations[idx];
     const startSec = cursor;
     cursor += durationSec;
+    const factLine = verifiedFacts[idx] ? ` ${verifiedFacts[idx]}.` : "";
     return {
       sceneNumber: idx + 1,
       timeRange: `${startSec}s–${cursor}s`,
@@ -230,7 +304,7 @@ export function generateVideoStoryScript(params: {
       cameraMove: beat.cameraMove,
       visualPrompt: `${brand} (${profile.label}): ${beat.visualFocus}. Style: ${profile.visualDirection.mediaStyle}. Keep exact real-world subject continuity across scenes.`,
       scrollStopTitle: beat.scrollStopLabel,
-      voiceoverScript: `${beat.narrationHint} (${params.tone ? `Tone: ${params.tone}` : `Tailored for ${brand}`})`,
+      voiceoverScript: `${narrationLines[idx] ?? narrationLines[narrationLines.length - 1]}${factLine}`,
       audioCue: beat.audioCue,
       aspectRatioSafeNote: `Frame key subject in center 60% safe zone for ${targetRatios.join(" & ")}.`,
     };
@@ -241,8 +315,13 @@ export function generateVideoStoryScript(params: {
     domainLabel: profile.label,
     recommendedDesignMode: profile.designMode,
     brandName: brand,
+    requestedDurationSec: params.totalDurationSec ?? rawTotal,
     totalDurationSec: cursor,
     targetRatios,
+    verifiedFactsUsed: verifiedFacts,
+    factSafetyNote: verifiedFacts.length > 0
+      ? "Narration incorporates only caller-supplied verifiedFacts."
+      : "No product-specific specs were provided; narration avoids unverified feature or performance claims.",
     visualDirection: profile.visualDirection,
     continuityRules: [
       "Generate a locked master reference keyframe before animating video clips.",

@@ -569,6 +569,7 @@ export const TOOL_REGISTRY: RegisteredToolDef[] = [
       totalDurationSec: z.number().int().min(8).max(120).optional(),
       targetRatios: z.array(z.string()).default(["16:9", "9:16"]),
       tone: z.string().optional().describe("Optional tone override (e.g. warm, cinematic, bold, minimal)"),
+      verifiedFacts: z.array(z.string()).optional().describe("Verified product/brand facts to weave into narration without fabricating claims"),
     },
     requiredScope: "mcp:read",
     rest: { method: "POST", path: "/api/v2/video/story-script", operationId: "generateVideoStoryScript", summary: "Auto-detect domain and generate tailored design direction + video story script" },
@@ -737,8 +738,8 @@ export function buildOpenApiFromRegistry(baseUrl: string) {
   return {
     openapi: "3.1.0",
     info: {
-      title: "Universal UI/UX MCP V2.4 — Unified Design Intelligence API",
-      version: "2.4.0",
+      title: "Universal UI/UX MCP — Unified Design Intelligence API",
+      version: "2.5.0",
       description: "Auto-generated from the shared MCP + REST tool registry. Supports OAuth 2.1 (PKCE S256) and API-Key/Bearer authentication.",
     },
     servers: [{ url: baseUrl }],

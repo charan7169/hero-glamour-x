@@ -23,7 +23,7 @@ const { getSharedKnowledgeStore, getSharedOAuthProvider, createMcpServer } = awa
 test("OpenAPI 3.1 spec is auto-generated from TOOL_REGISTRY with all security schemes", () => {
   const spec = buildOpenApiFromRegistry("https://universal-uiux-mcp.onrender.com");
   assert.equal(spec.openapi, "3.1.0");
-  assert.equal(spec.info.version, "2.4.0");
+  assert.equal(spec.info.version, "2.5.0");
 
   const restTools = TOOL_REGISTRY.filter((t) => Boolean(t.rest));
   const pathCount = Object.values(spec.paths).reduce(

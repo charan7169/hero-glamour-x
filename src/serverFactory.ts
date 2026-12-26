@@ -90,6 +90,12 @@ export function createMcpServer(context?: McpRequestContext): McpServer {
       def.name,
       def.description,
       def.zodShape,
+      {
+        readOnlyHint: def.requiredScope === "mcp:read",
+        destructiveHint: Boolean(def.adminOnly),
+        idempotentHint: def.requiredScope === "mcp:read",
+        openWorldHint: false,
+      },
       async (args: Record<string, unknown>) => {
         const result = await executeRegisteredTool(def, args, execCtx);
         return {

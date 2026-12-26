@@ -45,4 +45,9 @@ test("V2.5 P5: Domain-smart video story script tailors direction and scenes by t
   assert.ok(voice.scenes.length >= 3);
   assert.ok(bike.scenes.length >= 4);
   assert.ok(bike.scenes.every((s) => s.voiceoverScript && s.cameraMove && s.scrollStopTitle));
+  assert.ok(!voice.scenes[0].voiceoverScript.includes("Open with a resonant"), "Should return actual speakable narration, not writing instructions");
+
+  const exact30 = generateVideoStoryScript({ brief: "Sporty 125cc motorcycle showcase", brandName: "Hero Glamour X", totalDurationSec: 30 });
+  assert.equal(exact30.totalDurationSec, 30, "Sum of scene durations must match requested totalDurationSec exactly");
+  assert.equal(exact30.scenes.reduce((acc, s) => acc + s.durationSec, 0), 30);
 });
